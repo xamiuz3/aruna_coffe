@@ -1050,6 +1050,8 @@ export const CafeStore = {
     setStorage(STORAGE_KEY_RAW, materials);
     setStorage(STORAGE_KEY_ORDERS, orders);
     memoryCacheOrders = { data: orders, timestamp: Date.now() };
+    memoryCacheRaw = null;
+    memoryCacheMutations = null;
     setStorage(STORAGE_KEY_MUTATIONS, [...newMutations, ...currentMutations]);
 
     RealtimeOrders.broadcastOrderUpdate(completedOrder);
