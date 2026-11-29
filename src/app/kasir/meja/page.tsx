@@ -127,10 +127,12 @@ export default function TableQRGeneratorPage() {
     CafeStore.getOrders(true).then(setOrders);
     const handleUpdate = () => {
       CafeStore.getOrders(true).then(setOrders);
+      loadTables();
     };
     const unsubscribeRealtime = RealtimeOrders.subscribe((event) => {
       if (event.type === 'NEW_ORDER' || event.type === 'UPDATE_ORDER' || event.type === 'DELETE_ORDER') {
         CafeStore.getOrders(true).then(setOrders);
+        loadTables();
       }
     });
     window.addEventListener('arjuna_store_updated', handleUpdate);
@@ -223,6 +225,40 @@ export default function TableQRGeneratorPage() {
     } catch (err) {
       console.error(err);
       showFeedback('error', 'Gagal menghapus meja');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleClearTable = async (tableNum: string, activeOrder?: Order | null) => {
+    setIsSubmitting(true);
+    try {
+      if (activeOrder) {
+        await CafeStore.updateOrderStatus(activeOrder.id, 'completed');
+      }
+      await CafeStore.updateTableStatus(tableNum, 'available');
+      const latestOrders = await CafeStore.getOrders(true);
+      setOrders(latestOrders);
+      await loadTables();
+      if (activeOrderModal) setActiveOrderModal(null);
+      showFeedback('success', `${tableNum} berhasil dikosongkan dan siap digunakan tamu.`);
+    } catch (err) {
+      console.error(err);
+      showFeedback('error', `Gagal mengosongkan ${tableNum}`);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleOccupyTable = async (tableNum: string) => {
+    setIsSubmitting(true);
+    try {
+      await CafeStore.updateTableStatus(tableNum, 'occupied');
+      await loadTables();
+      showFeedback('success', `${tableNum} ditandai Terisi (Walk-in).`);
+    } catch (err) {
+      console.error(err);
+      showFeedback('error', `Gagal mengubah status ${tableNum}`);
     } finally {
       setIsSubmitting(false);
     }
@@ -372,13 +408,19 @@ export default function TableQRGeneratorPage() {
 
               const occupiedCount = gridTables.filter(t => {
                 const numOnly = t.table_number.replace(/\D/g, '').padStart(2, '0');
-                return activeTodayOrders.some(o => o.table_number.replace(/\D/g, '').padStart(2, '0') === numOnly);
+                const hasOrder = activeTodayOrders.some(o => o.table_number.replace(/\D/g, '').padStart(2, '0') === numOnly);
+                return hasOrder || t.status === 'occupied';
               }).length;
 
               const selectedNumOnly = selectedTableNum.replace(/\D/g, '').padStart(2, '0');
               const selectedActiveOrder = activeTodayOrders.find(
                 o => o.table_number.replace(/\D/g, '').padStart(2, '0') === selectedNumOnly
               );
+              const selectedTableObj = gridTables.find(
+                t => t.table_number.replace(/\D/g, '').padStart(2, '0') === selectedNumOnly
+              );
+              const isSelectedManualOccupied = selectedTableObj?.status === 'occupied' && !selectedActiveOrder;
+              const isSelectedOccupied = Boolean(selectedActiveOrder) || isSelectedManualOccupied;
 
               return (
                 <>
@@ -404,7 +446,9 @@ export default function TableQRGeneratorPage() {
                       const activeOrder = activeTodayOrders.find(
                         o => o.table_number.replace(/\D/g, '').padStart(2, '0') === tableNumOnly
                       );
-                      const isOccupied = Boolean(activeOrder);
+                      const isOrderOccupied = Boolean(activeOrder);
+                      const isManualOccupied = tbl.status === 'occupied' && !isOrderOccupied;
+                      const isOccupied = isOrderOccupied || isManualOccupied;
                       const isSelected = selectedTableNum === cleanTblName;
 
                       return (
@@ -428,7 +472,7 @@ export default function TableQRGeneratorPage() {
                           <span className={`text-[10px] mt-1 font-medium block ${
                             isOccupied ? 'text-[#1b3728] font-bold' : 'text-stone-400'
                           }`}>
-                            {isOccupied ? 'Terisi' : 'Kosong'}
+                            {isOrderOccupied ? 'Terisi' : isManualOccupied ? 'Walk-in' : 'Kosong'}
                           </span>
                         </div>
                       );
@@ -438,42 +482,98 @@ export default function TableQRGeneratorPage() {
                   {/* Bottom Selected Table Preview Drawer (Figma Screenshot 6) */}
                   <div className="bg-stone-50 border border-stone-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in duration-200">
                     <div>
-                      <h3 className="text-sm font-bold text-stone-900 leading-tight">
-                        {selectedTableNum}
-                      </h3>
-                      <p className="text-xs text-stone-500 font-medium mt-0.5">
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-sm font-bold text-stone-900 leading-tight">
+                          {selectedTableNum}
+                        </h3>
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                          isSelectedOccupied
+                            ? 'bg-[#dce7de] text-[#1b3728] border border-[#b8cebc]'
+                            : 'bg-stone-200 text-stone-600'
+                        }`}>
+                          {selectedActiveOrder ? 'Terisi (Ada Pesanan)' : isSelectedManualOccupied ? 'Terisi (Walk-in)' : 'Kosong'}
+                        </span>
+                      </div>
+                      <p className="text-xs text-stone-500 font-medium mt-1">
                         {selectedActiveOrder ? (
                           <>
                             Pesanan aktif · {new Date(selectedActiveOrder.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} · #{selectedActiveOrder.order_number} · <strong className="text-stone-800">{selectedActiveOrder.customer_name}</strong>
                           </>
+                        ) : isSelectedManualOccupied ? (
+                          'Tamu walk-in menempati meja · Belum ada pesanan masuk aplikasi'
                         ) : (
-                          'Status Kosong · Siap digunakan tamu baru'
+                          'Status Kosong · Meja bersih dan siap digunakan tamu baru'
                         )}
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       {selectedActiveOrder ? (
-                        <button
-                          type="button"
-                          onClick={() => setActiveOrderModal(selectedActiveOrder)}
-                          className="px-5 py-2.5 rounded-xl bg-[#1b3728] hover:bg-[#152c20] text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
-                        >
-                          <span>Lihat rincian</span>
-                          <ChevronRight className="w-4 h-4" />
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setActiveOrderModal(selectedActiveOrder)}
+                            className="px-4 py-2 rounded-xl bg-white hover:bg-stone-100 border border-stone-300 text-stone-800 text-xs font-bold shadow-2xs flex items-center gap-1.5 cursor-pointer transition-colors"
+                          >
+                            <span>Lihat rincian</span>
+                            <ChevronRight className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isSubmitting}
+                            onClick={() => handleClearTable(selectedTableNum, selectedActiveOrder)}
+                            className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95 disabled:opacity-50"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Kosongkan Meja</span>
+                          </button>
+                        </>
+                      ) : isSelectedManualOccupied ? (
+                        <>
+                          <button
+                            type="button"
+                            disabled={isSubmitting}
+                            onClick={() => handleClearTable(selectedTableNum, null)}
+                            className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95 disabled:opacity-50"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Kosongkan Meja</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const tblObj = tables.find(t => t.table_number.replace(/\D/g, '').padStart(2, '0') === selectedNumOnly);
+                              if (tblObj) handlePrintSingle(tblObj);
+                            }}
+                            className="px-3.5 py-2 rounded-xl bg-white hover:bg-stone-100 border border-stone-300 text-stone-700 text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
+                          >
+                            <QrCode className="w-3.5 h-3.5" />
+                            <span>Cetak QR</span>
+                          </button>
+                        </>
                       ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const tblObj = tables.find(t => t.table_number.replace(/\D/g, '').padStart(2, '0') === selectedNumOnly);
-                            if (tblObj) handlePrintSingle(tblObj);
-                          }}
-                          className="px-4 py-2 rounded-xl bg-white hover:bg-stone-100 border border-stone-300 text-stone-800 text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
-                        >
-                          <QrCode className="w-3.5 h-3.5" />
-                          <span>Cetak QR {selectedTableNum}</span>
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            disabled={isSubmitting}
+                            onClick={() => handleOccupyTable(selectedTableNum)}
+                            className="px-3.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold border border-stone-300 flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                          >
+                            <Users className="w-3.5 h-3.5" />
+                            <span>Tandai Terisi (Walk-in)</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const tblObj = tables.find(t => t.table_number.replace(/\D/g, '').padStart(2, '0') === selectedNumOnly);
+                              if (tblObj) handlePrintSingle(tblObj);
+                            }}
+                            className="px-4 py-2 rounded-xl bg-[#1b3728] hover:bg-[#152c20] text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
+                          >
+                            <QrCode className="w-3.5 h-3.5" />
+                            <span>Cetak QR {selectedTableNum}</span>
+                          </button>
+                        </>
                       )}
                     </div>
                   </div>
@@ -547,11 +647,20 @@ export default function TableQRGeneratorPage() {
                   </div>
                 </div>
 
-                <div className="p-4 bg-stone-100 border-t border-stone-200 flex justify-end gap-2">
+                <div className="p-4 bg-stone-100 border-t border-stone-200 flex flex-col sm:flex-row items-center justify-between gap-2.5">
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => handleClearTable(activeOrderModal.table_number, activeOrderModal)}
+                    className="w-full sm:w-auto px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    <span>Selesaikan Pesanan & Kosongkan Meja</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => setActiveOrderModal(null)}
-                    className="px-4 py-2 rounded-xl bg-stone-900 hover:bg-black text-white text-xs font-bold cursor-pointer"
+                    className="w-full sm:w-auto px-4 py-2 rounded-xl bg-stone-900 hover:bg-black text-white text-xs font-bold cursor-pointer text-center"
                   >
                     Tutup
                   </button>

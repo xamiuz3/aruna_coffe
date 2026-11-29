@@ -248,6 +248,54 @@ export const CafeStore = {
     return true;
   },
 
+  async updateTableStatus(tableNumberOrId: string, status: 'available' | 'occupied' | 'reserved'): Promise<boolean> {
+    memoryCacheTables = null;
+    const numOnly = tableNumberOrId.replace(/\D/g, '').padStart(2, '0');
+    const cleanName = `Meja ${numOnly}`;
+
+    if (isSupabaseConfigured && supabase) {
+      try {
+        await supabase
+          .from('tables')
+          .update({ status })
+          .or(`id.eq.${tableNumberOrId},table_number.eq.${cleanName}`);
+      } catch (err) {
+        console.warn('Supabase update table status error:', err);
+      }
+    }
+
+    const tables = getStorage<TableItem[]>(STORAGE_KEY_TABLES, INITIAL_TABLES);
+    let found = false;
+    const updated = tables.map(t => {
+      const tNum = t.table_number.replace(/\D/g, '').padStart(2, '0');
+      if (t.id === tableNumberOrId || tNum === numOnly || t.table_number === tableNumberOrId) {
+        found = true;
+        return { ...t, status };
+      }
+      return t;
+    });
+
+    if (!found) {
+      updated.push({
+        id: `tbl-${numOnly}`,
+        table_number: cleanName,
+        capacity: 4,
+        status,
+      });
+    }
+
+    setStorage(STORAGE_KEY_TABLES, updated);
+    memoryCacheTables = { data: updated, timestamp: Date.now() };
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('arjuna_store_updated', {
+        detail: { type: 'table_status_updated', tableNumber: cleanName, status }
+      }));
+    }
+
+    return true;
+  },
+
   // 2. KATEGORI & MENU
   async getCategories(forceRefresh = false): Promise<MenuCategory[]> {
     const now = Date.now();
@@ -621,6 +669,9 @@ export const CafeStore = {
   },
 
   async deleteOrder(orderId: string): Promise<boolean> {
+    const orders = getStorage<Order[]>(STORAGE_KEY_ORDERS, []);
+    const targetOrder = orders.find(o => o.id === orderId);
+
     if (isSupabaseConfigured && supabase) {
       try {
         await supabase.from('order_items').delete().eq('order_id', orderId);
@@ -630,12 +681,16 @@ export const CafeStore = {
       }
     }
 
-    const orders = getStorage<Order[]>(STORAGE_KEY_ORDERS, []);
     const updated = orders.filter(o => o.id !== orderId);
     setStorage(STORAGE_KEY_ORDERS, updated);
     memoryCacheOrders = { data: updated, timestamp: Date.now() };
     this.removeCustomerOrderId(orderId);
     RealtimeOrders.broadcastOrderDelete(orderId);
+
+    if (targetOrder?.table_number && targetOrder.order_type === 'dine_in') {
+      await this.updateTableStatus(targetOrder.table_number, 'available');
+    }
+
     return true;
   },
 
@@ -745,6 +800,10 @@ export const CafeStore = {
     // Broadcast secara real-time ke semua tab & server relay
     RealtimeOrders.broadcastNewOrder(newOrder);
 
+    if (params.order_type === 'dine_in' && params.table_number) {
+      await this.updateTableStatus(params.table_number, 'occupied');
+    }
+
     this.triggerWhatsAppNotification(newOrder);
 
     return newOrder;
@@ -777,15 +836,22 @@ export const CafeStore = {
 
     if (targetOrder) {
       RealtimeOrders.broadcastOrderUpdate(targetOrder);
+      if (newStatus === 'cancelled' && (targetOrder as Order).table_number && (targetOrder as Order).order_type === 'dine_in') {
+        await this.updateTableStatus((targetOrder as Order).table_number, 'available');
+      }
     }
     return true;
   },
 
   async completeOrderAndDeductStock(orderId: string): Promise<boolean> {
     if (isSupabaseConfigured && supabase) {
-      const { data, error } = await supabase.rpc('complete_and_deduct_stock', { p_order_id: orderId });
-      if (!error && data?.success) {
-        return true;
+      try {
+        const { data, error } = await supabase.rpc('complete_and_deduct_stock', { p_order_id: orderId });
+        if (error || !data?.success) {
+          await supabase.from('orders').update({ status: 'completed', updated_at: new Date().toISOString() }).eq('id', orderId);
+        }
+      } catch (err) {
+        console.warn('Supabase completeOrder error:', err);
       }
     }
 
@@ -794,7 +860,6 @@ export const CafeStore = {
     if (orderIndex === -1) return false;
 
     const order = orders[orderIndex];
-    if (order.status === 'completed') return true;
 
     const materials = getStorage<RawMaterial[]>(STORAGE_KEY_RAW, INITIAL_RAW_MATERIALS);
     const recipes = getStorage<RecipeItem[]>(STORAGE_KEY_RECIPES, INITIAL_RECIPES);
@@ -823,16 +888,29 @@ export const CafeStore = {
       }
     }
 
-    orders[orderIndex] = {
+    const completedOrder: Order = {
       ...order,
       status: 'completed',
       updated_at: new Date().toISOString(),
     };
+    orders[orderIndex] = completedOrder;
 
     setStorage(STORAGE_KEY_RAW, materials);
     setStorage(STORAGE_KEY_ORDERS, orders);
     memoryCacheOrders = { data: orders, timestamp: Date.now() };
     setStorage(STORAGE_KEY_MUTATIONS, [...newMutations, ...currentMutations]);
+
+    RealtimeOrders.broadcastOrderUpdate(completedOrder);
+
+    if (order.table_number && order.order_type === 'dine_in') {
+      await this.updateTableStatus(order.table_number, 'available');
+    }
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('arjuna_store_updated', {
+        detail: { type: 'order_completed', orderId }
+      }));
+    }
 
     return true;
   },
