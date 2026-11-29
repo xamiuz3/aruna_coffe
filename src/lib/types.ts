@@ -18,6 +18,7 @@ export interface TableItem {
   table_number: string;
   capacity: number;
   status: 'available' | 'occupied' | 'reserved';
+  floor?: 'Lantai 1' | 'Lantai 2';
   created_at?: string;
 }
 

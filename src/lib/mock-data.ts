@@ -10,20 +10,37 @@ export const INITIAL_PAYMENT_SETTINGS: PaymentSettings = {
 };
 
 export const INITIAL_TABLES: TableItem[] = [
-  { id: 'tbl-01', table_number: 'Meja 01', capacity: 4, status: 'available' },
-  { id: 'tbl-02', table_number: 'Meja 02', capacity: 4, status: 'available' },
-  { id: 'tbl-03', table_number: 'Meja 03', capacity: 2, status: 'available' },
-  { id: 'tbl-04', table_number: 'Meja 04', capacity: 6, status: 'available' },
-  { id: 'tbl-05', table_number: 'Meja 05', capacity: 4, status: 'available' },
-  { id: 'tbl-06', table_number: 'Meja 06', capacity: 4, status: 'available' },
-  { id: 'tbl-07', table_number: 'Meja 07', capacity: 8, status: 'available' },
-  { id: 'tbl-08', table_number: 'Meja 08', capacity: 4, status: 'available' },
-  { id: 'tbl-09', table_number: 'Meja 09', capacity: 4, status: 'available' },
-  { id: 'tbl-10', table_number: 'Meja 10', capacity: 6, status: 'available' },
-  { id: 'tbl-11', table_number: 'Meja 11', capacity: 2, status: 'available' },
-  { id: 'tbl-12', table_number: 'Meja 12', capacity: 4, status: 'available' },
-  { id: 'tbl-13', table_number: 'Meja 13', capacity: 4, status: 'available' },
-  { id: 'tbl-14', table_number: 'Meja 14', capacity: 4, status: 'available' },
+  // Lantai 1 (Area Dekat Bar & Kasir)
+  { id: 'tbl-01', table_number: 'Meja 01', capacity: 4, status: 'available', floor: 'Lantai 1' },
+  { id: 'tbl-02', table_number: 'Meja 02', capacity: 4, status: 'available', floor: 'Lantai 1' },
+  { id: 'tbl-03', table_number: 'Meja 03', capacity: 2, status: 'available', floor: 'Lantai 1' },
+  { id: 'tbl-04', table_number: 'Meja 04', capacity: 6, status: 'available', floor: 'Lantai 1' },
+  { id: 'tbl-05', table_number: 'Meja 05', capacity: 4, status: 'available', floor: 'Lantai 1' },
+  { id: 'tbl-06', table_number: 'Meja 06', capacity: 4, status: 'available', floor: 'Lantai 1' },
+  { id: 'tbl-07', table_number: 'Meja 07', capacity: 8, status: 'available', floor: 'Lantai 1' },
+  { id: 'tbl-08', table_number: 'Meja 08', capacity: 4, status: 'available', floor: 'Lantai 1' },
+  { id: 'tbl-09', table_number: 'Meja 09', capacity: 4, status: 'available', floor: 'Lantai 1' },
+  { id: 'tbl-10', table_number: 'Meja 10', capacity: 6, status: 'available', floor: 'Lantai 1' },
+  { id: 'tbl-11', table_number: 'Meja 11', capacity: 2, status: 'available', floor: 'Lantai 1' },
+  { id: 'tbl-12', table_number: 'Meja 12', capacity: 4, status: 'available', floor: 'Lantai 1' },
+  { id: 'tbl-13', table_number: 'Meja 13', capacity: 4, status: 'available', floor: 'Lantai 1' },
+  { id: 'tbl-14', table_number: 'Meja 14', capacity: 4, status: 'available', floor: 'Lantai 1' },
+
+  // Lantai 2 (Area Tenang & Spacious)
+  { id: 'tbl-15', table_number: 'Meja 15', capacity: 4, status: 'available', floor: 'Lantai 2' },
+  { id: 'tbl-16', table_number: 'Meja 16', capacity: 4, status: 'available', floor: 'Lantai 2' },
+  { id: 'tbl-17', table_number: 'Meja 17', capacity: 2, status: 'available', floor: 'Lantai 2' },
+  { id: 'tbl-18', table_number: 'Meja 18', capacity: 6, status: 'available', floor: 'Lantai 2' },
+  { id: 'tbl-19', table_number: 'Meja 19', capacity: 4, status: 'available', floor: 'Lantai 2' },
+  { id: 'tbl-20', table_number: 'Meja 20', capacity: 4, status: 'available', floor: 'Lantai 2' },
+  { id: 'tbl-21', table_number: 'Meja 21', capacity: 8, status: 'available', floor: 'Lantai 2' },
+  { id: 'tbl-22', table_number: 'Meja 22', capacity: 4, status: 'available', floor: 'Lantai 2' },
+  { id: 'tbl-23', table_number: 'Meja 23', capacity: 4, status: 'available', floor: 'Lantai 2' },
+  { id: 'tbl-24', table_number: 'Meja 24', capacity: 6, status: 'available', floor: 'Lantai 2' },
+  { id: 'tbl-25', table_number: 'Meja 25', capacity: 2, status: 'available', floor: 'Lantai 2' },
+  { id: 'tbl-26', table_number: 'Meja 26', capacity: 4, status: 'available', floor: 'Lantai 2' },
+  { id: 'tbl-27', table_number: 'Meja 27', capacity: 4, status: 'available', floor: 'Lantai 2' },
+  { id: 'tbl-28', table_number: 'Meja 28', capacity: 4, status: 'available', floor: 'Lantai 2' },
 ];
 
 export const INITIAL_CATEGORIES: MenuCategory[] = [

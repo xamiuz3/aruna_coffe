@@ -27,7 +27,8 @@ import {
   Search,
   ChevronLeft,
   ChevronRight,
-  Bell
+  Bell,
+  Building2
 } from 'lucide-react';
 
 interface TableWithQR extends TableItem {
@@ -200,6 +201,7 @@ export default function TableQRGeneratorPage() {
         table_number: cleanNumber,
         capacity: Number(newCapacity) || 4,
         status: 'available',
+        floor: activeFloor,
       });
       await loadTables();
       setIsAddOpen(false);
@@ -393,16 +395,27 @@ export default function TableQRGeneratorPage() {
                 return orderShift === curShift;
               });
 
-              // Pastikan selalu tampil 14 meja rapi (Meja 01 - Meja 14) sesuai desain Figma
-              const gridTables = Array.from({ length: 14 }, (_, idx) => {
-                const numStr = String(idx + 1).padStart(2, '0');
-                const existing = tables.find(t => t.table_number.replace(/\D/g, '').padStart(2, '0') === numStr);
+              // Hitung meja berdasarkan Lantai yang dipilih
+              const isLantai1 = activeFloor === 'Lantai 1';
+              const startNum = isLantai1 ? 1 : 15;
+              const floorCount = 14;
+
+              // Pastikan selalu tampil 14 meja rapi per lantai (Lantai 1: Meja 01-14, Lantai 2: Meja 15-28)
+              const gridTables = Array.from({ length: floorCount }, (_, idx) => {
+                const targetNum = startNum + idx;
+                const numStr = String(targetNum).padStart(2, '0');
+                const tblName = `Meja ${numStr}`;
+                const existing = tables.find(t => {
+                  const tNum = parseInt(t.table_number.replace(/\D/g, ''), 10);
+                  return tNum === targetNum;
+                });
                 return existing || {
                   id: `tbl-${numStr}`,
-                  table_number: `Meja ${numStr}`,
+                  table_number: tblName,
                   capacity: 4,
                   status: 'available' as const,
-                  orderUrl: `/order?table=${encodeURIComponent(`Meja ${numStr}`)}`,
+                  floor: activeFloor,
+                  orderUrl: `/order?table=${encodeURIComponent(tblName)}`,
                 };
               });
 
@@ -424,18 +437,49 @@ export default function TableQRGeneratorPage() {
 
               return (
                 <>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-stone-800">
-                      Lantai 1
-                    </span>
-                    <span className="text-xs text-stone-400 font-medium">
-                      {occupiedCount} dari 14 meja terisi
+                  <div className="flex items-center justify-between flex-wrap gap-3">
+                    {/* Switcher Lantai 1 & Lantai 2 */}
+                    <div className="flex items-center gap-1.5 p-1 bg-stone-100 rounded-2xl border border-stone-200">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveFloor('Lantai 1');
+                          setSelectedTableNum('Meja 01');
+                        }}
+                        className={`px-4 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                          activeFloor === 'Lantai 1'
+                            ? 'bg-[#1b3728] text-white shadow-xs'
+                            : 'text-stone-600 hover:text-stone-900 hover:bg-stone-200/60'
+                        }`}
+                      >
+                        <Building2 className="w-3.5 h-3.5" />
+                        <span>Lantai 1</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveFloor('Lantai 2');
+                          setSelectedTableNum('Meja 15');
+                        }}
+                        className={`px-4 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                          activeFloor === 'Lantai 2'
+                            ? 'bg-[#1b3728] text-white shadow-xs'
+                            : 'text-stone-600 hover:text-stone-900 hover:bg-stone-200/60'
+                        }`}
+                      >
+                        <Building2 className="w-3.5 h-3.5" />
+                        <span>Lantai 2</span>
+                      </button>
+                    </div>
+
+                    <span className="text-xs text-stone-500 font-medium">
+                      <strong className="text-stone-800 font-bold">{occupiedCount}</strong> dari {gridTables.length} meja terisi ({activeFloor})
                     </span>
                   </div>
 
-                  {/* BAR & KASIR Indicator Bar */}
+                  {/* Indicator Bar Berdasarkan Lantai */}
                   <div className="w-full max-w-xl mx-auto py-2.5 bg-[#1b3728] text-white rounded-xl text-center text-xs font-bold uppercase tracking-widest shadow-2xs">
-                    BAR & KASIR
+                    {isLantai1 ? 'BAR & KASIR (LANTAI 1)' : 'AREA SANTAI & MEZZANINE (LANTAI 2)'}
                   </div>
 
                   {/* 14 Tables Grid (7 Columns on desktop matching Screenshot 6) */}
