@@ -345,15 +345,26 @@ export default function StokManagementPage() {
     setCategories(cats);
   };
 
+  const refreshStockOnly = async () => {
+    const [mats, muts] = await Promise.all([
+      CafeStore.getRawMaterials(true),
+      CafeStore.getStockMutations(true),
+    ]);
+    setMaterials(mats);
+    setMutations(muts);
+  };
+
   useEffect(() => {
     loadData(true);
     const handleUpdate = () => loadData(true);
     const unsubscribeRealtime = RealtimeOrders.subscribe((event) => {
       if (event.type === 'NEW_ORDER' || event.type === 'UPDATE_ORDER' || event.type === 'DELETE_ORDER') {
-        loadData(true);
+        refreshStockOnly();
       }
     });
-    const pollInterval = setInterval(() => loadData(true), 4000);
+    const pollInterval = setInterval(() => {
+      if (!document.hidden) refreshStockOnly();
+    }, 12000);
     window.addEventListener('arjuna_store_updated', handleUpdate);
     return () => {
       clearInterval(pollInterval);
@@ -798,6 +809,8 @@ export default function StokManagementPage() {
                                 <img
                                   src={item.image_url}
                                   alt={item.name}
+                                  loading="lazy"
+                                  decoding="async"
                                   onError={(e) => {
                                     (e.currentTarget as HTMLImageElement).src = '/aruna-logo.jpg';
                                   }}

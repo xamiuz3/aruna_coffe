@@ -32,6 +32,8 @@ import {
   Building2
 } from 'lucide-react';
 
+const qrCodeCache = new Map<string, string>();
+
 interface TableWithQR extends TableItem {
   qrDataUrl?: string;
   orderUrl: string;
@@ -101,14 +103,18 @@ export default function TableQRGeneratorPage() {
         rawTables.map(async (tbl) => {
           const orderUrl = `${origin}/order?table=${encodeURIComponent(tbl.table_number)}`;
           try {
-            const qrDataUrl = await QRCode.toDataURL(orderUrl, {
-              width: 320,
-              margin: 1,
-              color: {
-                dark: '#1c1917',
-                light: '#ffffff',
-              },
-            });
+            let qrDataUrl = qrCodeCache.get(orderUrl);
+            if (!qrDataUrl) {
+              qrDataUrl = await QRCode.toDataURL(orderUrl, {
+                width: 320,
+                margin: 1,
+                color: {
+                  dark: '#1c1917',
+                  light: '#ffffff',
+                },
+              });
+              qrCodeCache.set(orderUrl, qrDataUrl);
+            }
             return { ...tbl, orderUrl, qrDataUrl };
           } catch (e) {
             console.error('QR code generation error:', e);
@@ -151,7 +157,9 @@ export default function TableQRGeneratorPage() {
         handleUpdate();
       }
     });
-    const pollInterval = setInterval(handleUpdate, 4000);
+    const pollInterval = setInterval(() => {
+      if (!document.hidden) handleUpdate();
+    }, 12000);
     window.addEventListener('arjuna_store_updated', handleUpdate);
     return () => {
       clearInterval(pollInterval);

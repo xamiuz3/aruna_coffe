@@ -178,8 +178,10 @@ export default function KasirDashboard() {
       }
     });
 
-    // 2. Polling fallback 5 detik jika koneksi realtime WebSocket sempat drop
-    const interval = setInterval(fetchOrders, 5000);
+    // 2. Polling fallback 12 detik jika koneksi realtime WebSocket sempat drop
+    const interval = setInterval(() => {
+      if (!document.hidden) fetchOrders();
+    }, 12000);
     const handleStoreUpdate = () => fetchOrders();
     window.addEventListener('arjuna_store_updated', handleStoreUpdate);
 

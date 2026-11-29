@@ -103,7 +103,9 @@ export function AdminTopNav({
       }
     });
 
-    const interval = setInterval(loadStoreData, 2000);
+    const interval = setInterval(() => {
+      if (!document.hidden) loadStoreData();
+    }, 15000);
     const handleUpdate = () => loadStoreData();
     window.addEventListener('arjuna_store_updated', handleUpdate);
     return () => {

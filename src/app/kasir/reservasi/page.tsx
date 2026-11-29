@@ -73,7 +73,9 @@ export default function AdminReservasiPage() {
       }
     });
 
-    const interval = setInterval(loadReservations, 2000);
+    const interval = setInterval(() => {
+      if (!document.hidden) loadReservations();
+    }, 12000);
     const handleUpdate = () => {
       loadReservations();
     };

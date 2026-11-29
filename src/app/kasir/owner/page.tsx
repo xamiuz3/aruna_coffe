@@ -85,7 +85,9 @@ export default function AdminOwnerDashboard() {
     });
     const handleUpdate = () => load();
     window.addEventListener('arjuna_store_updated', handleUpdate);
-    const poll = setInterval(load, 4000);
+    const poll = setInterval(() => {
+      if (!document.hidden) load();
+    }, 15000);
     return () => {
       clearInterval(poll);
       unsubscribeRealtime();

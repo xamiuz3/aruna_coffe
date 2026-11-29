@@ -168,11 +168,12 @@ function ArunaPochaStyleContent() {
       setCategories(cats);
       setMenuItems(items);
 
-      // 2. Fetch tables, payment settings & orders di background tanpa memblokir tampilan menu
+      // 2. Fetch tables, payment settings & orders (jika perlu) di background tanpa memblokir tampilan menu
+      const shouldFetchOrders = mainTab === 'reservation' || CafeStore.getCustomerOrderIds().length > 0;
       const [tbls, paySet, ords] = await Promise.all([
         CafeStore.getTables(),
         CafeStore.getPaymentSettings(),
-        CafeStore.getOrders(),
+        shouldFetchOrders ? CafeStore.getOrders() : Promise.resolve([]),
       ]);
       setTables(tbls);
       setPaymentSettings(paySet);
@@ -1670,6 +1671,8 @@ function ArunaPochaStyleContent() {
                             <img
                               src={item.image_url || 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=600&auto=format&fit=crop&q=80'}
                               alt={item.name}
+                              loading="lazy"
+                              decoding="async"
                               onError={(e) => {
                                 (e.target as HTMLImageElement).src = '/aruna-logo.jpg';
                               }}
@@ -2476,7 +2479,7 @@ function ArunaPochaStyleContent() {
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="w-14 h-14 rounded-xl overflow-hidden bg-stone-100 border border-stone-200 shrink-0">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={m.image_url} alt={m.name} className="w-full h-full object-cover" />
+                          <img src={m.image_url} alt={m.name} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                         </div>
                         <div className="min-w-0">
                           <h4 className="text-xs font-black text-stone-900 uppercase truncate">{m.name}</h4>

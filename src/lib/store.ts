@@ -172,7 +172,7 @@ export const CafeStore = {
         if (!error && data) {
           const settings = data as PaymentSettings;
           memoryCacheSettings = { data: settings, timestamp: now };
-          setStorage(STORAGE_KEY_PAYMENT_SETTINGS, settings);
+          setStorageSilent(STORAGE_KEY_PAYMENT_SETTINGS, settings);
           return settings;
         }
       } catch (err) {
@@ -239,7 +239,7 @@ export const CafeStore = {
             return a.table_number.localeCompare(b.table_number, undefined, { numeric: true });
           });
           memoryCacheTables = { data: sorted, timestamp: now };
-          setStorage(STORAGE_KEY_TABLES, sorted);
+          setStorageSilent(STORAGE_KEY_TABLES, sorted);
           return sorted;
         }
       } catch (err) {
@@ -456,7 +456,7 @@ export const CafeStore = {
         if (!error && data && data.length > 0) {
           const cats = data as MenuCategory[];
           memoryCacheCats = { data: cats, timestamp: now };
-          setStorage(STORAGE_KEY_CATEGORIES, cats);
+          setStorageSilent(STORAGE_KEY_CATEGORIES, cats);
           return cats;
         }
       } catch (err) {
@@ -483,7 +483,7 @@ export const CafeStore = {
         if (!error && data && data.length > 0) {
           const items = data as MenuItem[];
           memoryCacheMenu = { data: items, timestamp: now };
-          setStorage(STORAGE_KEY_MENU, items);
+          setStorageSilent(STORAGE_KEY_MENU, items);
           return items;
         }
       } catch (err) {
@@ -512,7 +512,7 @@ export const CafeStore = {
         if (!error && data && data.length > 0) {
           const list = data as RawMaterial[];
           memoryCacheRaw = { data: list, timestamp: now };
-          setStorage(STORAGE_KEY_RAW, list);
+          setStorageSilent(STORAGE_KEY_RAW, list);
           return list;
         }
       } catch (err) {
@@ -590,7 +590,7 @@ export const CafeStore = {
         if (!error && data && data.length > 0) {
           const list = data as RecipeItem[];
           memoryCacheRecipes = { data: list, timestamp: now };
-          setStorage(STORAGE_KEY_RECIPES, list);
+          setStorageSilent(STORAGE_KEY_RECIPES, list);
           return list;
         }
       } catch (err) {
@@ -765,7 +765,7 @@ export const CafeStore = {
         if (!error && data) {
           const list = data as StockMutation[];
           memoryCacheMutations = { data: list, timestamp: now };
-          setStorage(STORAGE_KEY_MUTATIONS, list);
+          setStorageSilent(STORAGE_KEY_MUTATIONS, list);
           return list;
         }
       } catch (err) {
@@ -789,7 +789,8 @@ export const CafeStore = {
         const { data, error } = await supabase
           .from('orders')
           .select('*, items:order_items(*)')
-          .order('created_at', { ascending: false });
+          .order('created_at', { ascending: false })
+          .limit(250);
         if (!error && data) {
           const list = (data as Order[]).map(o => {
             if (!o.shift) {
