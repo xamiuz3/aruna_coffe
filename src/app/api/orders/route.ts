@@ -127,9 +127,11 @@ export async function POST(req: NextRequest) {
             subtotal: lineSubtotal,
           };
         });
-        const tax = Math.round(recomputedSubtotal * 0.1);
-        newOrder.subtotal = recomputedSubtotal;
-        newOrder.total_amount = Math.ceil((recomputedSubtotal + tax) / 1000) * 1000;
+        const isReservation = newOrder.order_type === 'reservation';
+        const reservationDp = isReservation ? 100000 : 0;
+        const tax = isReservation ? 0 : Math.round(recomputedSubtotal * 0.1);
+        newOrder.subtotal = isReservation ? reservationDp + recomputedSubtotal : recomputedSubtotal;
+        newOrder.total_amount = isReservation ? reservationDp + recomputedSubtotal : Math.ceil((recomputedSubtotal + tax) / 1000) * 1000;
       }
     } else if (newOrder.order_type === 'reservation' && (!newOrder.items || newOrder.items.length === 0) && newOrder.payment_method === 'qris') {
       newOrder.subtotal = 100000;

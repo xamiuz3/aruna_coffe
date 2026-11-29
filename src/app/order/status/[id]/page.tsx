@@ -16,7 +16,8 @@ import {
   ChefHat,
   Sparkles,
   RefreshCw,
-  QrCode
+  QrCode,
+  Home
 } from 'lucide-react';
 
 function OrderStatusContent() {
@@ -315,14 +316,14 @@ function OrderStatusContent() {
         </div>
       </div>
 
-      {/* Tombol Pesan Menu Tambahan */}
+      {/* Tombol Navigasi Kembali ke Beranda */}
       <div className="mt-5 text-center">
         <Link
-          href={`/order?table=${encodeURIComponent(order.table_number)}`}
-          className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-stone-900 hover:bg-black text-white text-xs font-bold transition-all shadow-md active:scale-95 cursor-pointer"
+          href="/"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white hover:bg-stone-100 text-stone-700 text-xs font-bold transition-all border border-stone-200 shadow-2xs"
         >
-          <UtensilsCrossed className="w-4 h-4 text-amber-400" />
-          <span>Pesan Menu Tambahan</span>
+          <Home className="w-4 h-4 text-stone-500" />
+          <span>Kembali ke Beranda</span>
         </Link>
       </div>
 

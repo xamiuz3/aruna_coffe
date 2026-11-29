@@ -1109,10 +1109,16 @@ export const CafeStore = {
     shift?: 'Shift Pagi' | 'Shift Malam';
   }): Promise<Order> {
     const orderNumber = `ORD-${getWitaDateStr().replace(/-/g, '')}-${Math.floor(100 + Math.random() * 900)}`;
-    const isDpOnlyReservation = params.order_type === 'reservation' && params.cart.length === 0 && params.payment_method === 'qris';
-    const subtotal = isDpOnlyReservation ? 100000 : params.cart.reduce((acc, item) => acc + item.subtotal, 0);
-    const tax = isDpOnlyReservation ? 0 : Math.round(subtotal * 0.1);
-    const totalAmount = isDpOnlyReservation ? 100000 : Math.ceil((subtotal + tax) / 1000) * 1000;
+    const isReservation = params.order_type === 'reservation';
+    const menuSubtotal = params.cart.reduce((acc, item) => acc + item.subtotal, 0);
+    const reservationDp = isReservation ? 100000 : 0;
+    const subtotal = isReservation
+      ? (params.cart.length === 0 ? 100000 : reservationDp + menuSubtotal)
+      : menuSubtotal;
+    const tax = isReservation ? 0 : Math.round(subtotal * 0.1);
+    const totalAmount = isReservation
+      ? (params.cart.length === 0 ? 100000 : reservationDp + menuSubtotal)
+      : Math.ceil((subtotal + tax) / 1000) * 1000;
 
     const initialStatus: OrderStatus = params.payment_method === 'qris'
       ? 'pending_payment'
@@ -1137,7 +1143,7 @@ export const CafeStore = {
       payment_proof_url: params.payment_proof_url || '',
       subtotal,
       total_amount: totalAmount,
-      ...(isDpOnlyReservation ? { down_payment: 100000 } : {}),
+      ...(isReservation ? { down_payment: 100000 } : {}),
       notes: params.notes || '',
       majoo_recorded: false,
       created_at: new Date().toISOString(),
