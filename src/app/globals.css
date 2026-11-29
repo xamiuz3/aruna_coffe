@@ -17,6 +17,10 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+button, a {
+  -webkit-tap-highlight-color: transparent;
+}
+
 /* Hide scrollbar for category tabs */
 .no-scrollbar::-webkit-scrollbar {
   display: none;

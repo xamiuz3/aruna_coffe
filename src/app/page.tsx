@@ -737,7 +737,7 @@ function ArunaPochaStyleContent() {
   });
 
   return (
-    <div className="min-h-screen bg-[#f7f5f0] text-[#241e1b] flex flex-col font-sans selection:bg-[#c87a58] selection:text-white pb-20 md:pb-0">
+    <div className="min-h-screen bg-[#f7f5f0] text-[#241e1b] flex flex-col font-sans selection:bg-[#c87a58] selection:text-white pb-24 md:pb-0">
       {/* ======================================================== */}
       {/* 1. TOP NAVBAR                                            */}
       {/* ======================================================== */}
@@ -823,25 +823,17 @@ function ArunaPochaStyleContent() {
               {/* Akses staf - Matching Figma top right */}
               <Link
                 href="/kasir"
-                className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-xl text-stone-700 hover:text-stone-950 hover:bg-stone-200/60 border border-transparent hover:border-stone-300 transition-all"
+                className="flex items-center gap-1.5 text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-xl text-stone-700 hover:text-stone-950 hover:bg-stone-200/60 border border-stone-200/80 sm:border-transparent hover:border-stone-300 transition-all shrink-0"
                 title="Portal Akses Staf / Kasir POS"
               >
                 <ShieldCheck className="w-4 h-4 text-stone-600" />
-                <span>Akses staf</span>
+                <span className="hidden sm:inline">Akses staf</span>
               </Link>
 
-              {/* Locked Table Pill */}
-              <div
-                className="bg-stone-100 text-stone-700 text-xs font-semibold px-2.5 py-1.5 rounded-xl border border-stone-200 flex items-center gap-1.5 shadow-2xs select-none"
-                title={`Meja Anda terkunci pada ${currentTable} (Sesuai Scan QR)`}
-              >
-                <QrCode className="w-3.5 h-3.5 text-stone-500" />
-                <span>{currentTable}</span>
-              </div>
               {/* Locked Table Pill (Hanya muncul jika sudah scan meja) */}
               {currentTable ? (
                 <div
-                  className="bg-stone-100 text-stone-700 text-xs font-semibold px-2.5 py-1.5 rounded-xl border border-stone-200 flex items-center gap-1.5 shadow-2xs select-none"
+                  className="bg-stone-100 text-stone-700 text-xs font-semibold px-2.5 py-1.5 rounded-xl border border-stone-200 flex items-center gap-1.5 shadow-2xs select-none shrink-0"
                   title={`Meja Anda: ${currentTable} (Sesuai Scan QR)`}
                 >
                   <QrCode className="w-3.5 h-3.5 text-stone-500" />
@@ -1398,27 +1390,27 @@ function ArunaPochaStyleContent() {
                         setIsScanMejaModalOpen(true);
                       }
                     }}
-                    className="group relative bg-[#dce7de] hover:bg-[#d4e2d7] rounded-3xl p-6 sm:p-7 flex flex-col justify-between transition-all duration-300 cursor-pointer shadow-xs hover:shadow-md border border-stone-300/40 overflow-hidden min-h-[340px] sm:min-h-[380px]"
+                    className="group relative bg-[#dce7de] hover:bg-[#d4e2d7] rounded-3xl p-5 sm:p-7 flex flex-col justify-between transition-all duration-300 cursor-pointer shadow-xs hover:shadow-md border border-stone-300/40 overflow-hidden min-h-[260px] sm:min-h-[380px]"
                   >
                     {/* Background subtle curve */}
                     <div className="absolute -right-10 -bottom-10 w-44 h-44 rounded-full bg-white/20 pointer-events-none transition-transform group-hover:scale-110 duration-500" />
 
                     <div>
-                      <span className="text-xs font-mono font-medium text-stone-500 tracking-widest block mb-8">
+                      <span className="text-xs font-mono font-medium text-stone-500 tracking-widest block mb-4 sm:mb-8">
                         01
                       </span>
-                      <div className="w-14 h-14 rounded-full bg-white flex items-center justify-center shadow-xs text-stone-800 mb-8 group-hover:scale-105 transition-transform">
-                        <UtensilsCrossed className="w-6 h-6 stroke-[1.8]" />
+                      <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-white flex items-center justify-center shadow-xs text-stone-800 mb-4 sm:mb-8 group-hover:scale-105 transition-transform">
+                        <UtensilsCrossed className="w-5 h-5 sm:w-6 sm:h-6 stroke-[1.8]" />
                       </div>
                       <h2 className="text-2xl sm:text-3xl font-bold font-serif text-stone-900 tracking-tight">
                         Dine In
                       </h2>
-                      <p className="text-xs sm:text-sm text-stone-600 font-medium leading-relaxed mt-2.5 max-w-[220px]">
+                      <p className="text-xs sm:text-sm text-stone-600 font-medium leading-relaxed mt-2 sm:mt-2.5 max-w-[220px]">
                         Pesan langsung dari meja, tanpa perlu antre.
                       </p>
                     </div>
 
-                    <div className="border-t border-stone-400/30 pt-4 mt-8 flex items-center justify-between text-xs sm:text-sm font-semibold text-stone-900">
+                    <div className="border-t border-stone-400/30 pt-3.5 sm:pt-4 mt-6 sm:mt-8 flex items-center justify-between text-xs sm:text-sm font-semibold text-stone-900">
                       <span>Mulai pesan</span>
                       <span className="group-hover:translate-x-1.5 transition-transform duration-200">→</span>
                     </div>
@@ -1430,27 +1422,27 @@ function ArunaPochaStyleContent() {
                       setMainTab('reservation');
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    className="group relative bg-[#ece0cf] hover:bg-[#e6d8c4] rounded-3xl p-6 sm:p-7 flex flex-col justify-between transition-all duration-300 cursor-pointer shadow-xs hover:shadow-md border border-stone-300/40 overflow-hidden min-h-[340px] sm:min-h-[380px]"
+                    className="group relative bg-[#ece0cf] hover:bg-[#e6d8c4] rounded-3xl p-5 sm:p-7 flex flex-col justify-between transition-all duration-300 cursor-pointer shadow-xs hover:shadow-md border border-stone-300/40 overflow-hidden min-h-[260px] sm:min-h-[380px]"
                   >
                     {/* Background subtle curve */}
                     <div className="absolute -left-10 -bottom-10 w-44 h-44 rounded-full bg-white/20 pointer-events-none transition-transform group-hover:scale-110 duration-500" />
 
                     <div>
-                      <span className="text-xs font-mono font-medium text-stone-500 tracking-widest block mb-8">
+                      <span className="text-xs font-mono font-medium text-stone-500 tracking-widest block mb-4 sm:mb-8">
                         02
                       </span>
-                      <div className="w-14 h-14 rounded-full bg-white flex items-center justify-center shadow-xs text-stone-800 mb-8 group-hover:scale-105 transition-transform">
-                        <CalendarDays className="w-6 h-6 stroke-[1.8]" />
+                      <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-white flex items-center justify-center shadow-xs text-stone-800 mb-4 sm:mb-8 group-hover:scale-105 transition-transform">
+                        <CalendarDays className="w-5 h-5 sm:w-6 sm:h-6 stroke-[1.8]" />
                       </div>
                       <h2 className="text-2xl sm:text-3xl font-bold font-serif text-stone-900 tracking-tight">
                         Reservasi
                       </h2>
-                      <p className="text-xs sm:text-sm text-stone-600 font-medium leading-relaxed mt-2.5 max-w-[220px]">
+                      <p className="text-xs sm:text-sm text-stone-600 font-medium leading-relaxed mt-2 sm:mt-2.5 max-w-[220px]">
                         Amankan tempat untuk momen spesialmu.
                       </p>
                     </div>
 
-                    <div className="border-t border-stone-400/30 pt-4 mt-8 flex items-center justify-between text-xs sm:text-sm font-semibold text-stone-900">
+                    <div className="border-t border-stone-400/30 pt-3.5 sm:pt-4 mt-6 sm:mt-8 flex items-center justify-between text-xs sm:text-sm font-semibold text-stone-900">
                       <span>Pilih jadwal</span>
                       <span className="group-hover:translate-x-1.5 transition-transform duration-200">→</span>
                     </div>
@@ -2718,8 +2710,8 @@ function ArunaPochaStyleContent() {
       {/* ======================================================== */}
       {/* 10. BOTTOM NAVIGATION BAR UNTUK ANDROID / HP (< md)      */}
       {/* ======================================================== */}
-      <nav className="block md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-stone-200/90 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] px-3 py-2">
-        <div className="max-w-md mx-auto grid grid-cols-4 items-center">
+      <nav className="block md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-stone-200/90 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] px-2 pt-1.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
+        <div className="max-w-md mx-auto grid grid-cols-5 items-center">
 
           {/* 1. Tab Beranda */}
           <button
@@ -2728,10 +2720,10 @@ function ArunaPochaStyleContent() {
               setMainTab('home');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className={`flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${mainTab === 'home' ? 'text-stone-900 font-bold' : 'text-stone-400 hover:text-stone-700 font-medium'
+            className={`flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer outline-none focus:outline-none select-none py-1 ${mainTab === 'home' ? 'text-stone-900 font-bold' : 'text-stone-400 hover:text-stone-700 font-medium'
               }`}
           >
-            <div className={`p-1 rounded-xl transition-all ${mainTab === 'home' ? 'bg-stone-100 text-stone-900' : ''}`}>
+            <div className={`p-1.5 rounded-xl transition-all ${mainTab === 'home' ? 'bg-stone-100 text-stone-900' : ''}`}>
               <Home className="w-5 h-5" />
             </div>
             <span className="text-[10px] tracking-tight">
@@ -2746,10 +2738,10 @@ function ArunaPochaStyleContent() {
               setMainTab('order');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className={`flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${mainTab === 'order' ? 'text-stone-900 font-bold' : 'text-stone-400 hover:text-stone-700 font-medium'
+            className={`flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer outline-none focus:outline-none select-none py-1 ${mainTab === 'order' ? 'text-stone-900 font-bold' : 'text-stone-400 hover:text-stone-700 font-medium'
               }`}
           >
-            <div className={`p-1 rounded-xl transition-all ${mainTab === 'order' ? 'bg-stone-100 text-stone-900' : ''}`}>
+            <div className={`p-1.5 rounded-xl transition-all ${mainTab === 'order' ? 'bg-stone-100 text-stone-900' : ''}`}>
               <Utensils className="w-5 h-5" />
             </div>
             <span className="text-[10px] tracking-tight">
@@ -2764,10 +2756,10 @@ function ArunaPochaStyleContent() {
               setMainTab('reservation');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className={`flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${mainTab === 'reservation' ? 'text-stone-900 font-bold' : 'text-stone-400 hover:text-stone-700 font-medium'
+            className={`flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer outline-none focus:outline-none select-none py-1 ${mainTab === 'reservation' ? 'text-stone-900 font-bold' : 'text-stone-400 hover:text-stone-700 font-medium'
               }`}
           >
-            <div className={`p-1 rounded-xl transition-all ${mainTab === 'reservation' ? 'bg-stone-100 text-stone-900' : ''}`}>
+            <div className={`p-1.5 rounded-xl transition-all ${mainTab === 'reservation' ? 'bg-stone-100 text-stone-900' : ''}`}>
               <CalendarDays className="w-5 h-5" />
             </div>
             <span className="text-[10px] tracking-tight">
@@ -2775,13 +2767,13 @@ function ArunaPochaStyleContent() {
             </span>
           </button>
 
-          {/* 3. Tab Keranjang */}
+          {/* 4. Tab Keranjang */}
           <button
             type="button"
             onClick={() => setIsCartDrawerOpen(true)}
-            className="flex flex-col items-center justify-center gap-1 text-stone-400 hover:text-stone-700 transition-colors cursor-pointer relative"
+            className="flex flex-col items-center justify-center gap-1 text-stone-400 hover:text-stone-700 transition-colors cursor-pointer relative outline-none focus:outline-none select-none py-1"
           >
-            <div className="relative p-1">
+            <div className="relative p-1.5">
               <ShoppingBag className="w-5 h-5 text-stone-600" />
               {totalCartCount > 0 && (
                 <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#c87a58] text-white text-[9px] font-black flex items-center justify-center shadow-xs animate-in zoom-in-50">
@@ -2794,15 +2786,15 @@ function ArunaPochaStyleContent() {
             </span>
           </button>
 
-          {/* 4. Tab Status Pesanan */}
+          {/* 5. Tab Status Pesanan atau Akses Staf */}
           {activeCustomerOrder ? (
             <Link
               href={`/order/status/${activeCustomerOrder.id}`}
-              className="flex flex-col items-center justify-center gap-1 text-emerald-600 transition-colors"
+              className="flex flex-col items-center justify-center gap-1 text-emerald-600 transition-colors outline-none focus:outline-none select-none py-1"
             >
-              <div className="p-1 rounded-xl bg-emerald-50 relative">
+              <div className="p-1.5 rounded-xl bg-emerald-50 relative">
                 <Clock className="w-5 h-5 text-emerald-600" />
-                <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-emerald-500" />
+                <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               </div>
               <span className="text-[10px] font-black tracking-tight text-emerald-700">
                 Pesanan
@@ -2811,13 +2803,13 @@ function ArunaPochaStyleContent() {
           ) : (
             <Link
               href="/kasir"
-              className="flex flex-col items-center justify-center gap-1 text-stone-400 hover:text-stone-700 transition-colors"
+              className="flex flex-col items-center justify-center gap-1 text-stone-400 hover:text-stone-700 transition-colors outline-none focus:outline-none select-none py-1"
             >
-              <div className="p-1">
-                <QrCode className="w-5 h-5 text-stone-600" />
+              <div className="p-1.5">
+                <ShieldCheck className="w-5 h-5 text-stone-600" />
               </div>
               <span className="text-[10px] font-medium tracking-tight">
-                Admin
+                Staf
               </span>
             </Link>
           )}
