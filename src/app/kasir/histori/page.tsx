@@ -6,6 +6,7 @@ import { CafeStore } from '@/lib/store';
 import { AdminAuth } from '@/lib/auth';
 import { Order, OrderStatus } from '@/lib/types';
 import { RealtimeOrders } from '@/lib/realtime';
+import { getWitaDateStr, getWitaShift, isWitaToday, formatWitaTime } from '@/lib/time';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { AdminTopNav } from '@/components/AdminTopNav';
 import { ReceiptPrint } from '@/components/ReceiptPrint';
@@ -63,13 +64,44 @@ export default function HistoriPembayaranPage() {
   const [isCloseShiftModalOpen, setIsCloseShiftModalOpen] = useState<boolean>(false);
   const [actualCashInput, setActualCashInput] = useState<string>('');
   const [shiftClosingNotes, setShiftClosingNotes] = useState<string>('');
-  const [isShiftClosed, setIsShiftClosed] = useState<boolean>(false);
+  const [autoSwitchToNight, setAutoSwitchToNight] = useState<boolean>(true);
+  const [shiftClosures, setShiftClosures] = useState<Record<string, {
+    shift: string;
+    closedAt: string;
+    closedBy: string;
+    totalOrders: number;
+    totalCash: number;
+    totalQris: number;
+    totalTax: number;
+    totalRevenue: number;
+    actualCash: number;
+    variance: number;
+    notes: string;
+  }>>({});
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [printingOrder, setPrintingOrder] = useState<Order | null>(null);
   const [isDetailLogOpen, setIsDetailLogOpen] = useState<boolean>(false);
 
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 4000);
+  };
+
+  const getClosureStorageKey = () => `aruna_shift_closures_${getWitaDateStr()}`;
+
+  const loadShiftClosures = () => {
+    if (typeof window === 'undefined') return;
+    try {
+      const raw = localStorage.getItem(getClosureStorageKey());
+      setShiftClosures(raw ? JSON.parse(raw) : {});
+    } catch {
+      setShiftClosures({});
+    }
+  };
+
   const fetchOrders = async () => {
     try {
-      const list = await CafeStore.getOrders();
+      const list = await CafeStore.getOrders(true);
       setOrders(list);
     } catch (err) {
       console.error('Gagal mengambil data pesanan:', err);
@@ -84,6 +116,7 @@ export default function HistoriPembayaranPage() {
 
   useEffect(() => {
     fetchOrders();
+    loadShiftClosures();
     const session = AdminAuth.getSession();
     setCurrentSession(session);
     if (session?.shift === 'Shift Malam') {
@@ -91,12 +124,15 @@ export default function HistoriPembayaranPage() {
     }
 
     const unsubscribeRealtime = RealtimeOrders.subscribe((event) => {
-      if (event.type === 'NEW_ORDER' || event.type === 'UPDATE_ORDER') {
+      if (event.type === 'NEW_ORDER' || event.type === 'UPDATE_ORDER' || event.type === 'DELETE_ORDER') {
         fetchOrders();
       }
     });
 
-    const handleStoreUpdate = () => fetchOrders();
+    const handleStoreUpdate = () => {
+      fetchOrders();
+      loadShiftClosures();
+    };
     const handleAuthChange = () => {
       const s = AdminAuth.getSession();
       setCurrentSession(s);
@@ -270,25 +306,19 @@ export default function HistoriPembayaranPage() {
     : '08.00 - 17.00';
   const sessionName = session?.name || (selectedShift === 'Shift Malam' ? 'Aruna B. · Kasir Malam' : 'Aruna S. · Kasir Pagi');
 
-  const isOrderToday = (dateStr?: string) => {
-    if (!dateStr) return false;
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return false;
-    return d.toDateString() === new Date().toDateString();
-  };
-
-  // Filter strictly real non-cancelled orders FOR TODAY matching the selected shift
+  // Filter strictly real non-cancelled orders FOR TODAY (WITA) matching the selected shift
   const shiftOrders = orders.filter(o => {
     if (o.status === 'cancelled') return false;
-    if (!isOrderToday(o.created_at)) return false;
+    if (!isWitaToday(o.created_at)) return false;
     if (selectedShift === 'Semua Shift') return true;
-    const orderShift = o.shift || (new Date(o.created_at).getHours() >= 8 && new Date(o.created_at).getHours() < 17 ? 'Shift Pagi' : 'Shift Malam');
+    const orderShift = o.shift || getWitaShift(o.created_at);
     return orderShift === selectedShift;
   });
 
   const productSalesMap = new Map<string, number>();
   let displayCash = 0;
   let displayQris = 0;
+  let displayTax = 0;
 
   shiftOrders.forEach(order => {
     const isValidPayment = order.status === 'confirmed' || order.status === 'processing' || order.status === 'completed';
@@ -298,6 +328,8 @@ export default function HistoriPembayaranPage() {
       } else {
         displayQris += order.total_amount;
       }
+      const taxPart = order.subtotal > 0 ? Math.max(0, order.total_amount - order.subtotal) : Math.round(order.total_amount / 11);
+      displayTax += taxPart;
 
       (order.items || []).forEach(item => {
         const cur = productSalesMap.get(item.item_name) || 0;
@@ -308,7 +340,57 @@ export default function HistoriPembayaranPage() {
 
   const displayOrdersCount = shiftOrders.length;
   const displayTotal = displayCash + displayQris;
-  const displayTax = Math.round(displayTotal * 0.1);
+
+  const currentShiftClosure = selectedShift !== 'Semua Shift' ? shiftClosures[selectedShift] : undefined;
+  const isCurrentShiftClosed = Boolean(currentShiftClosure);
+  const pendingOrdersCount = orders.filter(o => o.status === 'pending_payment').length;
+
+  const handleConfirmCloseShift = () => {
+    if (selectedShift === 'Semua Shift') return;
+    const actualCash = actualCashInput.trim() === '' ? displayCash : Number(actualCashInput) || 0;
+    const record = {
+      shift: selectedShift,
+      closedAt: new Date().toISOString(),
+      closedBy: sessionName,
+      totalOrders: displayOrdersCount,
+      totalCash: displayCash,
+      totalQris: displayQris,
+      totalTax: displayTax,
+      totalRevenue: displayTotal,
+      actualCash,
+      variance: actualCash - displayCash,
+      notes: shiftClosingNotes.trim(),
+    };
+    const updatedClosures = { ...shiftClosures, [selectedShift]: record };
+    setShiftClosures(updatedClosures);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(getClosureStorageKey(), JSON.stringify(updatedClosures));
+      window.dispatchEvent(new CustomEvent('arjuna_store_updated', { detail: { type: 'shift_closed', shift: selectedShift } }));
+    }
+
+    setIsCloseShiftModalOpen(false);
+    setActualCashInput('');
+    setShiftClosingNotes('');
+
+    if (selectedShift === 'Shift Pagi' && autoSwitchToNight) {
+      AdminAuth.updateShift('Shift Malam');
+      setSelectedShift('Shift Malam');
+      showToast('Shift Pagi berhasil ditutup & kasir beralih ke Shift Malam.');
+    } else {
+      showToast(`${selectedShift} berhasil ditutup pada ${formatWitaTime(record.closedAt)} WITA.`);
+    }
+  };
+
+  const handleReopenShift = (shiftToOpen: 'Shift Pagi' | 'Shift Malam') => {
+    const updatedClosures = { ...shiftClosures };
+    delete updatedClosures[shiftToOpen];
+    setShiftClosures(updatedClosures);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(getClosureStorageKey(), JSON.stringify(updatedClosures));
+      window.dispatchEvent(new CustomEvent('arjuna_store_updated', { detail: { type: 'shift_reopened', shift: shiftToOpen } }));
+    }
+    showToast(`${shiftToOpen} dibuka kembali.`);
+  };
 
   const productSalesList = Array.from(productSalesMap.entries())
     .map(([name, count]) => ({ name, count }))
@@ -354,17 +436,30 @@ export default function HistoriPembayaranPage() {
               </h1>
             </div>
 
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-stone-100/80 hover:bg-stone-200 flex items-center justify-center text-stone-600 relative cursor-pointer transition-colors">
-                <Bell className="w-4 h-4" />
-                <span className="absolute -top-1 -right-1 w-4 h-4 bg-rose-500 text-white rounded-full text-[9px] font-bold flex items-center justify-center">
-                  3
-                </span>
+            {toastMessage && (
+              <div className="fixed top-5 right-5 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-xs font-bold bg-stone-900 text-white border-stone-700 animate-in fade-in">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>{toastMessage}</span>
               </div>
+            )}
+
+            <div className="flex items-center gap-3">
+              <Link
+                href="/kasir"
+                className="w-8 h-8 rounded-full bg-stone-100/80 hover:bg-stone-200 flex items-center justify-center text-stone-600 relative cursor-pointer transition-colors"
+                title="Lihat antrean pesanan"
+              >
+                <Bell className="w-4 h-4" />
+                {pendingOrdersCount > 0 && (
+                  <span className="absolute -top-1 -right-1 w-4 h-4 bg-rose-500 text-white rounded-full text-[9px] font-bold flex items-center justify-center">
+                    {pendingOrdersCount}
+                  </span>
+                )}
+              </Link>
 
               <div className="flex items-center gap-2.5 pl-2">
                 <div className="w-8 h-8 rounded-full bg-[#dce7de] text-[#1b3728] flex items-center justify-center text-xs font-black shrink-0">
-                  AS
+                  {session?.shift === 'Shift Malam' ? 'AB' : 'AS'}
                 </div>
                 <div className="text-left leading-none">
                   <span className="text-xs font-bold text-stone-900 block">{session?.name || 'Aruna S.'}</span>
@@ -381,6 +476,7 @@ export default function HistoriPembayaranPage() {
             <div className="flex flex-wrap items-center gap-2 p-1.5 bg-stone-200/60 rounded-2xl w-fit">
               {(['Shift Pagi', 'Shift Malam', 'Semua Shift'] as const).map((s) => {
                 const isSelected = selectedShift === s;
+                const isClosed = s !== 'Semua Shift' && Boolean(shiftClosures[s]);
                 return (
                   <button
                     key={s}
@@ -394,7 +490,7 @@ export default function HistoriPembayaranPage() {
                   >
                     <span>{s}</span>
                     <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${isSelected ? 'bg-white/20 text-white' : 'bg-stone-200 text-stone-500'}`}>
-                      {s === 'Shift Pagi' ? '08.00–17.00' : s === 'Shift Malam' ? '17.00–Tutup' : 'Hari Ini'}
+                      {isClosed ? 'Ditutup' : s === 'Shift Pagi' ? '08.00–17.00' : s === 'Shift Malam' ? '17.00–Tutup' : 'Hari Ini'}
                     </span>
                   </button>
                 );
@@ -488,8 +584,16 @@ export default function HistoriPembayaranPage() {
                       {activeShiftName} · {activeShiftName === 'Shift Malam' ? 'Buka 17.00' : activeShiftName === 'Semua Shift' ? 'Akumulasi Hari Ini' : 'Buka 08.00'}
                     </p>
                   </div>
-                  <span className="px-2.5 py-1 rounded-full bg-[#edf3ee] text-[#1b3728] text-[10px] font-black uppercase tracking-wider">
-                    ● {selectedShift === 'Semua Shift' ? 'SEMUA SHIFT' : 'SHIFT AKTIF'}
+                  <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                    isCurrentShiftClosed
+                      ? 'bg-stone-200 text-stone-700'
+                      : 'bg-[#edf3ee] text-[#1b3728]'
+                  }`}>
+                    {selectedShift === 'Semua Shift'
+                      ? 'SEMUA SHIFT'
+                      : isCurrentShiftClosed
+                      ? 'SHIFT DITUTUP'
+                      : 'SHIFT AKTIF'}
                   </span>
                 </div>
 
@@ -571,30 +675,102 @@ export default function HistoriPembayaranPage() {
           </div>
 
           {/* BOTTOM BANNER: SIAP MENUTUP SHIFT? (EXACT FIGMA SCREENSHOT 7) */}
-          <div className="bg-[#162a1f] text-white p-6 rounded-3xl shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-emerald-950">
-            <div className="flex items-center gap-3.5">
-              <div className="w-10 h-10 rounded-2xl bg-white/10 flex items-center justify-center text-amber-300 shrink-0">
-                <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+          {selectedShift === 'Semua Shift' ? (
+            <div className="bg-stone-900 text-white p-6 rounded-3xl shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-stone-800">
+              <div className="flex items-center gap-3.5">
+                <div className="w-10 h-10 rounded-2xl bg-white/10 flex items-center justify-center text-amber-300 shrink-0">
+                  <Clock className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-serif font-bold text-base text-white tracking-tight leading-tight">
+                    Mode Akumulasi Semua Shift
+                  </h3>
+                  <p className="text-xs text-stone-300/80 font-normal mt-0.5">
+                    Pilih tab Shift Pagi atau Shift Malam di atas untuk menutup shift spesifik.
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 className="font-serif font-bold text-base text-white tracking-tight leading-tight">
-                  Siap menutup shift?
-                </h3>
-                <p className="text-xs text-stone-300/80 font-normal mt-0.5">
-                  Pastikan transaksi, stok, dan kas fisik sudah sesuai sebelum tutup shift.
-                </p>
+              <button
+                type="button"
+                onClick={() => setSelectedShift(currentSession?.shift === 'Shift Malam' ? 'Shift Malam' : 'Shift Pagi')}
+                className="px-5 py-3 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs cursor-pointer transition-colors shrink-0"
+              >
+                Pilih Shift Aktif →
+              </button>
+            </div>
+          ) : isCurrentShiftClosed && currentShiftClosure ? (
+            <div className="bg-stone-900 text-white p-6 rounded-3xl shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-stone-800">
+              <div className="flex items-center gap-3.5">
+                <div className="w-10 h-10 rounded-2xl bg-emerald-500/20 flex items-center justify-center shrink-0">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+                </div>
+                <div>
+                  <h3 className="font-serif font-bold text-base text-white tracking-tight leading-tight">
+                    {selectedShift} Sudah Ditutup ({formatWitaTime(currentShiftClosure.closedAt)} WITA)
+                  </h3>
+                  <p className="text-xs text-stone-300/80 font-normal mt-0.5">
+                    Kas Fisik: <strong className="text-white">Rp {currentShiftClosure.actualCash.toLocaleString('id-ID')}</strong>
+                    {currentShiftClosure.variance !== 0 && (
+                      <span> · Selisih: {currentShiftClosure.variance > 0 ? '+' : ''}Rp {currentShiftClosure.variance.toLocaleString('id-ID')}</span>
+                    )}
+                    {currentShiftClosure.notes && <span> · Catatan: "{currentShiftClosure.notes}"</span>}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleReopenShift(selectedShift)}
+                  className="px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs cursor-pointer transition-colors"
+                >
+                  Buka Kembali
+                </button>
+                {selectedShift === 'Shift Pagi' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      AdminAuth.updateShift('Shift Malam');
+                      setSelectedShift('Shift Malam');
+                      showToast('Beralih ke Shift Malam.');
+                    }}
+                    className="px-5 py-2.5 rounded-2xl bg-[#dfb489] hover:bg-[#d0a579] text-stone-900 font-bold text-xs flex items-center gap-2 shadow-md transition-all cursor-pointer active:scale-95"
+                  >
+                    <span>Masuk Shift Malam</span>
+                    <span className="font-bold">→</span>
+                  </button>
+                )}
               </div>
             </div>
+          ) : (
+            <div className="bg-[#162a1f] text-white p-6 rounded-3xl shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-emerald-950">
+              <div className="flex items-center gap-3.5">
+                <div className="w-10 h-10 rounded-2xl bg-white/10 flex items-center justify-center text-amber-300 shrink-0">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+                </div>
+                <div>
+                  <h3 className="font-serif font-bold text-base text-white tracking-tight leading-tight">
+                    Siap menutup {selectedShift}?
+                  </h3>
+                  <p className="text-xs text-stone-300/80 font-normal mt-0.5">
+                    Pastikan transaksi, stok, dan kas fisik sudah sesuai sebelum tutup shift.
+                  </p>
+                </div>
+              </div>
 
-            <button
-              type="button"
-              onClick={() => setIsCloseShiftModalOpen(true)}
-              className="px-5 py-3 rounded-2xl bg-[#dfb489] hover:bg-[#d0a579] text-stone-900 font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer active:scale-95 shrink-0"
-            >
-              <span>Tinjau & tutup shift</span>
-              <span className="font-bold">→</span>
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setActualCashInput(String(displayCash));
+                  setIsCloseShiftModalOpen(true);
+                }}
+                className="px-5 py-3 rounded-2xl bg-[#dfb489] hover:bg-[#d0a579] text-stone-900 font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer active:scale-95 shrink-0"
+              >
+                <span>Tinjau & tutup shift</span>
+                <span className="font-bold">→</span>
+              </button>
+            </div>
+          )}
 
           {/* MODAL TINJAU & TUTUP SHIFT */}
           {isCloseShiftModalOpen && (
@@ -604,10 +780,10 @@ export default function HistoriPembayaranPage() {
                   <div>
                     <div className="flex items-center gap-2 mb-1">
                       <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-black uppercase tracking-wider">
-                        HARI INI
+                        HARI INI (WITA)
                       </span>
                       <span className="text-[11px] text-stone-300 font-medium">
-                        {new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())}
+                        {new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Makassar' }).format(new Date())}
                       </span>
                     </div>
                     <h3 className="font-serif font-bold text-base">Tinjau & Rekap Penutupan Shift</h3>
@@ -616,7 +792,7 @@ export default function HistoriPembayaranPage() {
                   <button
                     type="button"
                     onClick={() => setIsCloseShiftModalOpen(false)}
-                    className="p-1 rounded-xl text-stone-300 hover:text-white hover:bg-white/10"
+                    className="p-1 rounded-xl text-stone-300 hover:text-white hover:bg-white/10 cursor-pointer"
                   >
                     <X className="w-5 h-5" />
                   </button>
@@ -627,7 +803,7 @@ export default function HistoriPembayaranPage() {
                     <div className="flex justify-between items-center pb-2 border-b border-stone-200/80">
                       <span className="text-stone-500">Periode Rekap:</span>
                       <span className="font-bold text-[#1b3728] bg-[#edf3ee] px-2.5 py-0.5 rounded-full text-[11px]">
-                        Hari Ini · {new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date())}
+                        Hari Ini · {displayOrdersCount} Transaksi
                       </span>
                     </div>
                     <div className="flex justify-between">
@@ -669,24 +845,34 @@ export default function HistoriPembayaranPage() {
                       className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-xs text-stone-900 bg-white focus:outline-none focus:border-[#1b3728]"
                     />
                   </div>
+
+                  {selectedShift === 'Shift Pagi' && (
+                    <label className="flex items-center gap-2.5 p-3 rounded-xl bg-[#edf3ee] border border-[#b8cebc] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={autoSwitchToNight}
+                        onChange={(e) => setAutoSwitchToNight(e.target.checked)}
+                        className="rounded border-stone-300 text-[#1b3728] focus:ring-[#1b3728]"
+                      />
+                      <span className="text-xs font-bold text-[#1b3728]">
+                        Langsung buka & beralih ke Shift Malam setelah ditutup
+                      </span>
+                    </label>
+                  )}
                 </div>
 
                 <div className="p-4 bg-stone-100 border-t border-stone-200 flex items-center justify-end gap-3">
                   <button
                     type="button"
                     onClick={() => setIsCloseShiftModalOpen(false)}
-                    className="px-4 py-2 rounded-xl border border-stone-300 hover:bg-white text-stone-700 font-bold text-xs"
+                    className="px-4 py-2 rounded-xl border border-stone-300 hover:bg-white text-stone-700 font-bold text-xs cursor-pointer"
                   >
                     Batal
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      alert(`Shift ${activeShiftName} berhasil ditutup! Data rekap tersimpan.`);
-                      setIsCloseShiftModalOpen(false);
-                      setIsShiftClosed(true);
-                    }}
-                    className="px-5 py-2 rounded-xl bg-[#1b3728] hover:bg-[#152c20] text-white font-bold text-xs"
+                    onClick={handleConfirmCloseShift}
+                    className="px-5 py-2 rounded-xl bg-[#1b3728] hover:bg-[#152c20] text-white font-bold text-xs cursor-pointer"
                   >
                     Konfirmasi Tutup Shift
                   </button>
@@ -765,9 +951,9 @@ export default function HistoriPembayaranPage() {
                   {(() => {
                     const logOrders = orders
                       .filter(o => {
-                        if (!isOrderToday(o.created_at)) return false;
+                        if (!isWitaToday(o.created_at)) return false;
                         if (selectedShift !== 'Semua Shift') {
-                          const s = o.shift || (new Date(o.created_at).getHours() >= 8 && new Date(o.created_at).getHours() < 17 ? 'Shift Pagi' : 'Shift Malam');
+                          const s = o.shift || getWitaShift(o.created_at);
                           if (s !== selectedShift) return false;
                         }
                         if (methodFilter !== 'all' && o.payment_method !== methodFilter) return false;

@@ -7,6 +7,7 @@ import { AdminAuth } from '@/lib/auth';
 import { Order, OrderStatus } from '@/lib/types';
 import { playNotificationSound, unlockAudioContext } from '@/lib/sound';
 import { RealtimeOrders } from '@/lib/realtime';
+import { isWitaToday, getWitaShift } from '@/lib/time';
 import { ReceiptPrint } from '@/components/ReceiptPrint';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { AdminTopNav } from '@/components/AdminTopNav';
@@ -227,12 +228,7 @@ export default function KasirDashboard() {
     }, 150);
   };
 
-  const isOrderToday = (dateStr?: string) => {
-    if (!dateStr) return false;
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return false;
-    return d.toDateString() === new Date().toDateString();
-  };
+  const isOrderToday = (dateStr?: string) => isWitaToday(dateStr);
 
   const activeSession = session || (typeof window !== 'undefined' ? AdminAuth.getSession() : null);
   const activeShiftName = activeSession?.shift || 'Shift Pagi';
@@ -241,8 +237,7 @@ export default function KasirDashboard() {
 
   const getOrderShift = (order: Order): 'Shift Pagi' | 'Shift Malam' => {
     if (order.shift) return order.shift;
-    const h = new Date(order.created_at).getHours();
-    return (h >= 8 && h < 17) ? 'Shift Pagi' : 'Shift Malam';
+    return getWitaShift(order.created_at);
   };
 
   // Filter pesanan khusus sesuai shift aktif (kecuali Admin Owner yang melihat semua)

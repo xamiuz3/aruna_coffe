@@ -21,6 +21,7 @@ import {
 } from './mock-data';
 import { supabase, isSupabaseConfigured } from './supabase/client';
 import { RealtimeOrders } from './realtime';
+import { getWitaShift, getWitaDateStr } from './time';
 
 const STORAGE_KEY_ORDERS = 'aruna_cafe_orders';
 const STORAGE_KEY_MENU = 'aruna_cafe_menu_items';
@@ -105,9 +106,7 @@ export const CafeStore = {
       const filtered = isSupabaseConfigured ? list.filter(o => !MOCK_IDS.has(o.id)) : list;
       return filtered.map(o => {
         if (!o.shift) {
-          const h = new Date(o.created_at).getHours();
-          const shift: ShiftType = (h >= 8 && h < 17) ? 'Shift Pagi' : 'Shift Malam';
-          return { ...o, shift };
+          return { ...o, shift: getWitaShift(o.created_at) };
         }
         return o;
       });
@@ -740,9 +739,7 @@ export const CafeStore = {
         if (!error && data) {
           const list = (data as Order[]).map(o => {
             if (!o.shift) {
-              const h = new Date(o.created_at).getHours();
-              const shift: ShiftType = (h >= 8 && h < 17) ? 'Shift Pagi' : 'Shift Malam';
-              return { ...o, shift };
+              return { ...o, shift: getWitaShift(o.created_at) };
             }
             return o;
           });
@@ -765,9 +762,7 @@ export const CafeStore = {
       : rawStored;
     const stored = storedRaw.map(o => {
       if (!o.shift) {
-        const h = new Date(o.created_at).getHours();
-        const shift: ShiftType = (h >= 8 && h < 17) ? 'Shift Pagi' : 'Shift Malam';
-        return { ...o, shift };
+        return { ...o, shift: getWitaShift(o.created_at) };
       }
       return o;
     });
@@ -849,7 +844,7 @@ export const CafeStore = {
     notes?: string;
     shift?: 'Shift Pagi' | 'Shift Malam';
   }): Promise<Order> {
-    const orderNumber = `ORD-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(100 + Math.random() * 900)}`;
+    const orderNumber = `ORD-${getWitaDateStr().replace(/-/g, '')}-${Math.floor(100 + Math.random() * 900)}`;
     const subtotal = params.cart.reduce((acc, item) => acc + item.subtotal, 0);
     const tax = Math.round(subtotal * 0.1);
     const totalAmount = Math.ceil((subtotal + tax) / 1000) * 1000;
@@ -858,8 +853,7 @@ export const CafeStore = {
       ? 'pending_payment'
       : 'confirmed';
 
-    const currentHour = new Date().getHours();
-    const calculatedShift: 'Shift Pagi' | 'Shift Malam' = (currentHour >= 8 && currentHour < 17) ? 'Shift Pagi' : 'Shift Malam';
+    const calculatedShift: 'Shift Pagi' | 'Shift Malam' = getWitaShift();
     const orderShift = params.shift || calculatedShift;
 
     const newOrder: Order = {

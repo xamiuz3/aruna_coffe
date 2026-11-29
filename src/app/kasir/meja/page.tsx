@@ -7,6 +7,7 @@ import { CafeStore } from '@/lib/store';
 import { AdminAuth } from '@/lib/auth';
 import { TableItem, Order } from '@/lib/types';
 import { RealtimeOrders } from '@/lib/realtime';
+import { isWitaToday, getWitaShift } from '@/lib/time';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { AdminTopNav } from '@/components/AdminTopNav';
 import { 
@@ -376,20 +377,26 @@ export default function TableQRGeneratorPage() {
             </div>
 
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-stone-100/80 hover:bg-stone-200 flex items-center justify-center text-stone-600 relative cursor-pointer transition-colors">
+              <Link
+                href="/kasir"
+                className="w-8 h-8 rounded-full bg-stone-100/80 hover:bg-stone-200 flex items-center justify-center text-stone-600 relative cursor-pointer transition-colors"
+                title="Lihat antrean pesanan"
+              >
                 <Bell className="w-4 h-4" />
-                <span className="absolute -top-1 -right-1 w-4 h-4 bg-rose-500 text-white rounded-full text-[9px] font-bold flex items-center justify-center">
-                  3
-                </span>
-              </div>
+                {orders.filter(o => o.status === 'pending_payment').length > 0 && (
+                  <span className="absolute -top-1 -right-1 w-4 h-4 bg-rose-500 text-white rounded-full text-[9px] font-bold flex items-center justify-center">
+                    {orders.filter(o => o.status === 'pending_payment').length}
+                  </span>
+                )}
+              </Link>
 
               <div className="flex items-center gap-2.5 pl-2">
                 <div className="w-8 h-8 rounded-full bg-[#dce7de] text-[#1b3728] flex items-center justify-center text-xs font-black shrink-0">
-                  AS
+                  {session?.shift === 'Shift Malam' ? 'AB' : 'AS'}
                 </div>
                 <div className="text-left leading-none">
                   <span className="text-xs font-bold text-stone-900 block">{session?.name || 'Aruna S.'}</span>
-                  <span className="text-[10px] text-stone-400 font-medium block mt-0.5">{session?.role === 'owner' ? 'Owner Cafe' : 'Kasir Pagi'}</span>
+                  <span className="text-[10px] text-stone-400 font-medium block mt-0.5">{session?.role === 'owner' ? 'Owner Cafe' : session?.shift === 'Shift Malam' ? 'Kasir Malam' : 'Kasir Pagi'}</span>
                 </div>
               </div>
             </div>
@@ -449,15 +456,14 @@ export default function TableQRGeneratorPage() {
             {(() => {
               const activeSession = session || (typeof window !== 'undefined' ? AdminAuth.getSession() : null);
               const curShift = activeSession?.shift || 'Shift Pagi';
-              const todayStr = new Date().toDateString();
 
-              // Hanya hitung pesanan aktif HARI INI yang sesuai shift aktif (atau semua shift jika Owner)
+              // Hanya hitung pesanan aktif HARI INI (WITA) yang sesuai shift aktif (atau semua shift jika Owner)
               const activeTodayOrders = orders.filter(o => {
                 if (o.order_type !== 'dine_in') return false;
                 if (o.status !== 'pending_payment' && o.status !== 'confirmed' && o.status !== 'processing') return false;
-                if (new Date(o.created_at).toDateString() !== todayStr) return false;
+                if (!isWitaToday(o.created_at)) return false;
                 if (curShift === 'Admin Owner') return true;
-                const orderShift = o.shift || (new Date(o.created_at).getHours() >= 8 && new Date(o.created_at).getHours() < 17 ? 'Shift Pagi' : 'Shift Malam');
+                const orderShift = o.shift || getWitaShift(o.created_at);
                 return orderShift === curShift;
               });
 
