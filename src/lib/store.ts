@@ -186,6 +186,24 @@ export const CafeStore = {
     return true;
   },
 
+  // Helper Floor Map untuk menyimpan data lantai meja secara lokal & persisten
+  getTableFloorMap(): Record<string, string> {
+    if (typeof window === 'undefined') return {};
+    try {
+      const saved = localStorage.getItem('aruna_cafe_table_floors');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  },
+
+  setTableFloorMap(map: Record<string, string>) {
+    if (typeof window === 'undefined') return;
+    try {
+      localStorage.setItem('aruna_cafe_table_floors', JSON.stringify(map));
+    } catch {}
+  },
+
   // 1. MEJA
   async getTables(forceRefresh = false): Promise<TableItem[]> {
     const now = Date.now();
@@ -193,11 +211,17 @@ export const CafeStore = {
       return memoryCacheTables.data;
     }
 
+    const floorMap = this.getTableFloorMap();
+
     if (isSupabaseConfigured && supabase) {
       try {
         const { data, error } = await supabase.from('tables').select('*');
         if (!error && data && data.length > 0) {
-          const sorted = (data as TableItem[]).sort((a, b) => {
+          const sorted = (data as TableItem[]).map(t => {
+            const tNum = parseInt(t.table_number.replace(/\D/g, ''), 10) || 0;
+            const floor = t.floor || floorMap[t.table_number] || (tNum > 14 && tNum <= 28 ? 'Lantai 2' : 'Lantai 1');
+            return { ...t, floor };
+          }).sort((a, b) => {
             const numA = parseInt(a.table_number.replace(/\D/g, ''), 10) || 0;
             const numB = parseInt(b.table_number.replace(/\D/g, ''), 10) || 0;
             if (numA !== numB) return numA - numB;
@@ -212,14 +236,26 @@ export const CafeStore = {
       }
     }
     const stored = getStorage<TableItem[]>(STORAGE_KEY_TABLES, INITIAL_TABLES);
-    memoryCacheTables = { data: stored, timestamp: now };
-    return stored;
+    const withFloor = stored.map(t => {
+      const tNum = parseInt(t.table_number.replace(/\D/g, ''), 10) || 0;
+      const floor = t.floor || floorMap[t.table_number] || (tNum > 14 && tNum <= 28 ? 'Lantai 2' : 'Lantai 1');
+      return { ...t, floor };
+    });
+    memoryCacheTables = { data: withFloor, timestamp: now };
+    return withFloor;
   },
 
   async addTable(table: Omit<TableItem, 'id'>): Promise<TableItem> {
     const id = `tbl-${Date.now()}`;
     const newTable: TableItem = { id, ...table };
     memoryCacheTables = null;
+
+    if (table.floor) {
+      const floorMap = this.getTableFloorMap();
+      floorMap[table.table_number] = table.floor;
+      this.setTableFloorMap(floorMap);
+    }
+
     if (isSupabaseConfigured && supabase) {
       try {
         const { data, error } = await supabase.from('tables').insert({
@@ -252,6 +288,11 @@ export const CafeStore = {
     const numOnly = tableIdOrNumber.replace(/\D/g, '').padStart(2, '0');
     const cleanName = `Meja ${numOnly}`;
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tableIdOrNumber);
+
+    const floorMap = this.getTableFloorMap();
+    delete floorMap[cleanName];
+    delete floorMap[tableIdOrNumber];
+    this.setTableFloorMap(floorMap);
 
     if (isSupabaseConfigured && supabase) {
       try {
@@ -766,11 +807,16 @@ export const CafeStore = {
   async deleteOrder(orderId: string): Promise<boolean> {
     const orders = getStorage<Order[]>(STORAGE_KEY_ORDERS, []);
     const targetOrder = orders.find(o => o.id === orderId);
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId);
 
     if (isSupabaseConfigured && supabase) {
       try {
-        await supabase.from('order_items').delete().eq('order_id', orderId);
-        await supabase.from('orders').delete().eq('id', orderId);
+        if (isUuid) {
+          await supabase.from('order_items').delete().eq('order_id', orderId);
+          await supabase.from('orders').delete().eq('id', orderId);
+        } else {
+          await supabase.from('orders').delete().eq('order_number', orderId);
+        }
       } catch (err) {
         console.warn('Supabase deleteOrder error:', err);
       }
@@ -911,10 +957,22 @@ export const CafeStore = {
     }
 
     if (isSupabaseConfigured && supabase) {
-      await supabase
-        .from('orders')
-        .update({ status: newStatus, updated_at: new Date().toISOString() })
-        .eq('id', orderId);
+      try {
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId);
+        if (isUuid) {
+          await supabase
+            .from('orders')
+            .update({ status: newStatus, updated_at: new Date().toISOString() })
+            .eq('id', orderId);
+        } else {
+          await supabase
+            .from('orders')
+            .update({ status: newStatus, updated_at: new Date().toISOString() })
+            .eq('order_number', orderId);
+        }
+      } catch (err) {
+        console.warn('Supabase updateOrderStatus error:', err);
+      }
     }
 
     const orders = getStorage<Order[]>(STORAGE_KEY_ORDERS, isSupabaseConfigured ? [] : INITIAL_ORDERS);
@@ -941,9 +999,14 @@ export const CafeStore = {
   async completeOrderAndDeductStock(orderId: string): Promise<boolean> {
     if (isSupabaseConfigured && supabase) {
       try {
-        const { data, error } = await supabase.rpc('complete_and_deduct_stock', { p_order_id: orderId });
-        if (error || !data?.success) {
-          await supabase.from('orders').update({ status: 'completed', updated_at: new Date().toISOString() }).eq('id', orderId);
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId);
+        if (isUuid) {
+          const { data, error } = await supabase.rpc('complete_and_deduct_stock', { p_order_id: orderId });
+          if (error || !data?.success) {
+            await supabase.from('orders').update({ status: 'completed', updated_at: new Date().toISOString() }).eq('id', orderId);
+          }
+        } else {
+          await supabase.from('orders').update({ status: 'completed', updated_at: new Date().toISOString() }).eq('order_number', orderId);
         }
       } catch (err) {
         console.warn('Supabase completeOrder error:', err);
@@ -1013,10 +1076,22 @@ export const CafeStore = {
   // 6. TOGGLE CATAT KE MAJOO
   async toggleMajooRecorded(orderId: string, value: boolean): Promise<boolean> {
     if (isSupabaseConfigured && supabase) {
-      await supabase
-        .from('orders')
-        .update({ majoo_recorded: value, updated_at: new Date().toISOString() })
-        .eq('id', orderId);
+      try {
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId);
+        if (isUuid) {
+          await supabase
+            .from('orders')
+            .update({ majoo_recorded: value, updated_at: new Date().toISOString() })
+            .eq('id', orderId);
+        } else {
+          await supabase
+            .from('orders')
+            .update({ majoo_recorded: value, updated_at: new Date().toISOString() })
+            .eq('order_number', orderId);
+        }
+      } catch (err) {
+        console.warn('Supabase toggleMajooRecorded error:', err);
+      }
     }
 
     const orders = getStorage<Order[]>(STORAGE_KEY_ORDERS, isSupabaseConfigured ? [] : INITIAL_ORDERS);
