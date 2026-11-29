@@ -33,14 +33,16 @@ function AdminLoginContent() {
   const [isLoading, setIsLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
 
-  // Jika sudah login, langsung arahkan ke returnUrl
+  // Jika sudah terautentikasi di server, langsung arahkan ke returnUrl
   useEffect(() => {
-    if (AdminAuth.isAuthenticated()) {
-      window.location.href = returnUrl;
-    }
+    AdminAuth.verifyServerSession().then((verified) => {
+      if (verified) {
+        window.location.href = returnUrl;
+      }
+    });
   }, [returnUrl]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedProfile) {
       setErrorMsg('Silakan pilih salah satu profil akses terlebih dahulu.');
@@ -56,10 +58,9 @@ function AdminLoginContent() {
       ? 'kasir_malam' 
       : 'admin';
 
-    const res = AdminAuth.login(username, password, selectedProfile);
+    const res = await AdminAuth.login(username, password, selectedProfile);
     if (res.success) {
       setIsSuccess(true);
-      // Redirect to owner dashboard if Admin Owner, or regular kasir dashboard
       const target = selectedProfile === 'Admin Owner' ? '/kasir/owner' : returnUrl;
       setTimeout(() => {
         window.location.href = target;
@@ -271,8 +272,10 @@ function AdminLoginContent() {
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
                     </div>
-                    <span className="text-[10px] text-stone-400 block">
-                      {selectedProfile === 'Admin Owner' ? 'Password default: aruna1988' : 'PIN default: 1234 atau 1988'}
+                    <span className="text-[10px] text-stone-600 block">
+                      {selectedProfile === 'Admin Owner'
+                        ? 'Gunakan password khusus Admin Owner'
+                        : 'Gunakan PIN shift kasir yang terdaftar'}
                     </span>
                   </div>
 

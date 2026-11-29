@@ -17,9 +17,18 @@ export function AdminGuard({ children }: AdminGuardProps) {
   const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
-    const active = AdminAuth.getSession();
+    let active = AdminAuth.getSession();
     setSession(active);
     setIsReady(true);
+
+    AdminAuth.verifyServerSession().then((verified) => {
+      active = verified;
+      setSession(verified);
+      if (!verified) {
+        const returnUrl = encodeURIComponent(pathname || '/kasir');
+        router.replace(`/kasir/login?returnUrl=${returnUrl}`);
+      }
+    });
 
     if (!active) {
       const returnUrl = encodeURIComponent(pathname || '/kasir');

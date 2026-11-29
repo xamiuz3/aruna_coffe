@@ -100,9 +100,9 @@ export default function PengaturanPembayaranPage() {
     }, 400);
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     if (confirm('Apakah Anda yakin ingin keluar dari sesi admin?')) {
-      AdminAuth.logout();
+      await AdminAuth.logout();
       window.location.href = '/kasir/login';
     }
   };

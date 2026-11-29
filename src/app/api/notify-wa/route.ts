@@ -1,15 +1,40 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { Order } from '@/lib/types';
+import { ADMIN_COOKIE_NAME, verifyAdminSessionToken } from '@/lib/server-auth';
+import { supabaseServer, isServerSupabaseConfigured } from '@/lib/supabase/server';
 
-export async function POST(req: Request) {
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function POST(req: NextRequest) {
   try {
     const order: Order = await req.json();
+    if (!order || !order.id || !order.order_number) {
+      return NextResponse.json({ success: false, error: 'Payload pesanan tidak valid' }, { status: 400 });
+    }
+
+    const session = await verifyAdminSessionToken(req.cookies.get(ADMIN_COOKIE_NAME)?.value);
+    if (!session && isServerSupabaseConfigured && supabaseServer) {
+      if (!UUID_REGEX.test(order.id)) {
+        return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+      }
+      const { data: dbOrder } = await supabaseServer
+        .from('orders')
+        .select('id, created_at')
+        .eq('id', order.id)
+        .maybeSingle();
+      if (!dbOrder) {
+        return NextResponse.json({ success: false, error: 'Unauthorized: order tidak ditemukan' }, { status: 401 });
+      }
+      const ageMs = Date.now() - new Date(dbOrder.created_at).getTime();
+      if (isNaN(ageMs) || ageMs > 10 * 60 * 1000) {
+        return NextResponse.json({ success: false, error: 'Notifikasi kedaluwarsa' }, { status: 403 });
+      }
+    }
 
     const waApiUrl = process.env.WA_GATEWAY_API_URL;
     const waApiKey = process.env.WA_GATEWAY_API_KEY;
     const waGroupId = process.env.WA_KASIR_GROUP_ID;
 
-    // Susun pesan WhatsApp ramah kasir
     const itemList = (order.items || [])
       .map((item, idx) => {
         const variants = item.selected_variants?.map(v => `${v.chosen.name}`).join(', ');
@@ -18,12 +43,12 @@ export async function POST(req: Request) {
       })
       .join('\n');
 
-    const paymentText = order.payment_method === 'qris' 
+    const paymentText = order.payment_method === 'qris'
       ? `*QRIS BRI Statis* ${order.payment_proof_url ? '(Bukti sudah diupload)' : '(Menunggu upload)'}`
       : `*Bayar di Kasir* (Tunai / EDC)`;
 
-    const orderTypeText = order.order_type === 'reservation' 
-      ? `🗓️ *RESERVASI MEJA* (${order.reservation_date || 'Jadwal belum ditentukan'}, ${order.guest_count} Tamu)` 
+    const orderTypeText = order.order_type === 'reservation'
+      ? `🗓️ *RESERVASI MEJA* (${order.reservation_date || 'Jadwal belum ditentukan'}, ${order.guest_count} Tamu)`
       : `🍽️ *DINE-IN LANGSUNG*`;
 
     const message = `🔔 *ORDER BARU MASUK!* 🔔
@@ -43,18 +68,13 @@ ${order.notes ? `📝 Catatan Tamu: _${order.notes}_\n` : ''}
 ⚠️ *Kasir:* Mohon verifikasi & catat manual ke POS Majoo.`;
 
     if (!waApiUrl || !waApiKey || !waGroupId) {
-      // Jika kredensial belum diisi, kita log di console server
-      console.log('--- SIMULASI NOTIFIKASI WA KASIR ---');
-      console.log(message);
       return NextResponse.json({
         success: true,
         mode: 'simulated',
-        message: 'WA credentials not configured, simulated in server logs.',
-        preview: message,
+        message: 'WA credentials not configured.',
       });
     }
 
-    // Request ke provider WhatsApp (Contoh implementasi standar Fonnte)
     const response = await fetch(waApiUrl, {
       method: 'POST',
       headers: {

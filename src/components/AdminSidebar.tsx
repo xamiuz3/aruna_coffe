@@ -50,6 +50,9 @@ export function AdminSidebar({
   // Admin auth session
   const [session, setSession] = useState<AdminSession | null>(null);
   const [isShiftDropdownOpen, setIsShiftDropdownOpen] = useState<boolean>(false);
+  const [ownerAuthPrompt, setOwnerAuthPrompt] = useState<boolean>(false);
+  const [ownerPwdInput, setOwnerPwdInput] = useState<string>('');
+  const [ownerAuthError, setOwnerAuthError] = useState<string>('');
 
   useEffect(() => {
     try {
@@ -69,9 +72,9 @@ export function AdminSidebar({
     };
   }, []);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     if (confirm('Keluar dari portal admin Aruna?')) {
-      AdminAuth.logout();
+      await AdminAuth.logout();
       router.push('/kasir/login');
     }
   };
@@ -343,8 +346,14 @@ export function AdminSidebar({
                     <button
                       key={s}
                       type="button"
-                      onClick={() => {
-                        AdminAuth.updateShift(s);
+                      onClick={async () => {
+                        if (s === 'Admin Owner' && session?.role !== 'owner') {
+                          setOwnerAuthError('');
+                          setOwnerPwdInput('');
+                          setOwnerAuthPrompt(true);
+                          return;
+                        }
+                        await AdminAuth.updateShift(s);
                         setIsShiftDropdownOpen(false);
                       }}
                       className={`w-full text-left px-3 py-2 rounded-xl text-xs flex items-center justify-between transition-colors cursor-pointer ${
@@ -361,6 +370,53 @@ export function AdminSidebar({
                     </button>
                   );
                 })}
+                {ownerAuthPrompt && (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      setOwnerAuthError('');
+                      const res = await AdminAuth.updateShift('Admin Owner', ownerPwdInput);
+                      if (res.success) {
+                        setOwnerAuthPrompt(false);
+                        setOwnerPwdInput('');
+                        setIsShiftDropdownOpen(false);
+                      } else {
+                        setOwnerAuthError(res.error || 'Password salah');
+                      }
+                    }}
+                    className="mt-2 p-2.5 rounded-xl bg-black/30 border border-white/10 space-y-2"
+                  >
+                    <label className="block text-[10px] font-bold text-amber-300">
+                      Password Admin Owner
+                    </label>
+                    <input
+                      type="password"
+                      value={ownerPwdInput}
+                      onChange={(e) => setOwnerPwdInput(e.target.value)}
+                      placeholder="Masukkan password owner"
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-[#162a1f] border border-white/20 text-xs text-white placeholder:text-stone-400 focus:border-amber-400 focus:outline-none"
+                      autoFocus
+                    />
+                    {ownerAuthError && (
+                      <p className="text-[10px] text-rose-300">{ownerAuthError}</p>
+                    )}
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="submit"
+                        className="flex-1 py-1.5 rounded-lg bg-amber-500 text-stone-950 font-bold text-[11px] cursor-pointer"
+                      >
+                        Verifikasi
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setOwnerAuthPrompt(false)}
+                        className="px-2.5 py-1.5 rounded-lg bg-white/10 text-stone-200 text-[11px] cursor-pointer"
+                      >
+                        Batal
+                      </button>
+                    </div>
+                  </form>
+                )}
               </div>
             )}
           </div>

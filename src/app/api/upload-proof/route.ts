@@ -1,5 +1,34 @@
 import { NextResponse } from 'next/server';
-import { supabase, isSupabaseConfigured } from '@/lib/supabase/client';
+import { supabaseServer, isServerSupabaseConfigured } from '@/lib/supabase/server';
+
+const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
+const ALLOWED_MIME_TYPES: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'application/pdf': 'pdf',
+};
+
+function hasValidMagicBytes(buf: Buffer, mime: string): boolean {
+  if (buf.length < 4) return false;
+  if (mime === 'image/jpeg') {
+    return buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  }
+  if (mime === 'image/png') {
+    return buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+  }
+  if (mime === 'image/webp') {
+    return (
+      buf.length >= 12 &&
+      buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+      buf.subarray(8, 12).toString('ascii') === 'WEBP'
+    );
+  }
+  if (mime === 'application/pdf') {
+    return buf.subarray(0, 4).toString('ascii') === '%PDF';
+  }
+  return false;
+}
 
 export async function POST(req: Request) {
   try {
@@ -10,14 +39,32 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Tidak ada file yang diunggah' }, { status: 400 });
     }
 
-    // 1. Jika Supabase aktif, simpan ke Storage bucket 'payment_proofs'
-    if (isSupabaseConfigured && supabase) {
-      const fileExt = file.name.split('.').pop() || 'jpg';
-      const fileName = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}.${fileExt}`;
-      const bytes = await file.arrayBuffer();
-      const buffer = Buffer.from(bytes);
+    if (file.size > MAX_FILE_SIZE_BYTES) {
+      return NextResponse.json({ error: 'Ukuran file maksimal 5 MB' }, { status: 413 });
+    }
 
-      const { data, error } = await supabase.storage
+    const safeExt = ALLOWED_MIME_TYPES[file.type];
+    if (!safeExt) {
+      return NextResponse.json(
+        { error: 'Format file tidak didukung. Gunakan JPG, PNG, WEBP, atau PDF.' },
+        { status: 400 }
+      );
+    }
+
+    const bytes = await file.arrayBuffer();
+    const buffer = Buffer.from(bytes);
+
+    if (!hasValidMagicBytes(buffer, file.type)) {
+      return NextResponse.json(
+        { error: 'Isi file tidak sesuai dengan format gambar/PDF yang diizinkan.' },
+        { status: 400 }
+      );
+    }
+
+    if (isServerSupabaseConfigured && supabaseServer) {
+      const fileName = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${safeExt}`;
+
+      const { data, error } = await supabaseServer.storage
         .from('payment_proofs')
         .upload(fileName, buffer, {
           contentType: file.type,
@@ -25,7 +72,7 @@ export async function POST(req: Request) {
         });
 
       if (!error && data) {
-        const { data: publicUrlData } = supabase.storage
+        const { data: publicUrlData } = supabaseServer.storage
           .from('payment_proofs')
           .getPublicUrl(fileName);
 
@@ -35,9 +82,6 @@ export async function POST(req: Request) {
       }
     }
 
-    // 2. Fallback jika Supabase belum dihubungkan: konversi ke base64 Data URL
-    const bytes = await file.arrayBuffer();
-    const buffer = Buffer.from(bytes);
     const base64 = buffer.toString('base64');
     const dataUrl = `data:${file.type};base64,${base64}`;
 
