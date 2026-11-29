@@ -2711,7 +2711,7 @@ function ArunaPochaStyleContent() {
       {/* 10. BOTTOM NAVIGATION BAR UNTUK ANDROID / HP (< md)      */}
       {/* ======================================================== */}
       <nav className="block md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-stone-200/90 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] px-2 pt-1.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
-        <div className="max-w-md mx-auto grid grid-cols-5 items-center">
+        <div className="max-w-md mx-auto grid grid-cols-4 items-center">
 
           {/* 1. Tab Beranda */}
           <button
@@ -2785,34 +2785,6 @@ function ArunaPochaStyleContent() {
               Keranjang
             </span>
           </button>
-
-          {/* 5. Tab Status Pesanan atau Akses Staf */}
-          {activeCustomerOrder ? (
-            <Link
-              href={`/order/status/${activeCustomerOrder.id}`}
-              className="flex flex-col items-center justify-center gap-1 text-emerald-600 transition-colors outline-none focus:outline-none select-none py-1"
-            >
-              <div className="p-1.5 rounded-xl bg-emerald-50 relative">
-                <Clock className="w-5 h-5 text-emerald-600" />
-                <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              </div>
-              <span className="text-[10px] font-black tracking-tight text-emerald-700">
-                Pesanan
-              </span>
-            </Link>
-          ) : (
-            <Link
-              href="/kasir"
-              className="flex flex-col items-center justify-center gap-1 text-stone-400 hover:text-stone-700 transition-colors outline-none focus:outline-none select-none py-1"
-            >
-              <div className="p-1.5">
-                <ShieldCheck className="w-5 h-5 text-stone-600" />
-              </div>
-              <span className="text-[10px] font-medium tracking-tight">
-                Staf
-              </span>
-            </Link>
-          )}
 
         </div>
       </nav>
