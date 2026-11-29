@@ -233,18 +233,78 @@ export const CafeStore = {
     return newTable;
   },
 
-  async deleteTable(tableId: string): Promise<boolean> {
+  async deleteTable(tableIdOrNumber: string): Promise<boolean> {
     memoryCacheTables = null;
+    const numOnly = tableIdOrNumber.replace(/\D/g, '').padStart(2, '0');
+    const cleanName = `Meja ${numOnly}`;
+
     if (isSupabaseConfigured && supabase) {
       try {
-        await supabase.from('tables').delete().eq('id', tableId);
+        await supabase.from('tables').delete().or(`id.eq.${tableIdOrNumber},table_number.eq.${cleanName}`);
       } catch (err) {
         console.warn('Supabase delete table error:', err);
       }
     }
     const tables = getStorage<TableItem[]>(STORAGE_KEY_TABLES, INITIAL_TABLES);
-    const updated = tables.filter(t => t.id !== tableId);
+    const updated = tables.filter(t => {
+      const tNum = t.table_number.replace(/\D/g, '').padStart(2, '0');
+      return t.id !== tableIdOrNumber && tNum !== numOnly && t.table_number !== tableIdOrNumber;
+    });
     setStorage(STORAGE_KEY_TABLES, updated);
+    memoryCacheTables = { data: updated, timestamp: Date.now() };
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('arjuna_store_updated', {
+        detail: { type: 'table_deleted', tableNumber: cleanName }
+      }));
+    }
+    return true;
+  },
+
+  async updateTableCapacity(tableNumberOrId: string, capacity: number): Promise<boolean> {
+    memoryCacheTables = null;
+    const numOnly = tableNumberOrId.replace(/\D/g, '').padStart(2, '0');
+    const cleanName = `Meja ${numOnly}`;
+
+    if (isSupabaseConfigured && supabase) {
+      try {
+        await supabase
+          .from('tables')
+          .update({ capacity })
+          .or(`id.eq.${tableNumberOrId},table_number.eq.${cleanName}`);
+      } catch (err) {
+        console.warn('Supabase update table capacity error:', err);
+      }
+    }
+
+    const tables = getStorage<TableItem[]>(STORAGE_KEY_TABLES, INITIAL_TABLES);
+    let found = false;
+    const updated = tables.map(t => {
+      const tNum = t.table_number.replace(/\D/g, '').padStart(2, '0');
+      if (t.id === tableNumberOrId || tNum === numOnly || t.table_number === tableNumberOrId) {
+        found = true;
+        return { ...t, capacity };
+      }
+      return t;
+    });
+
+    if (!found) {
+      updated.push({
+        id: `tbl-${numOnly}`,
+        table_number: cleanName,
+        capacity,
+        status: 'available',
+      });
+    }
+
+    setStorage(STORAGE_KEY_TABLES, updated);
+    memoryCacheTables = { data: updated, timestamp: Date.now() };
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('arjuna_store_updated', {
+        detail: { type: 'table_capacity_updated', tableNumber: cleanName, capacity }
+      }));
+    }
     return true;
   },
 

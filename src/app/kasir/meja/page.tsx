@@ -47,7 +47,22 @@ export default function TableQRGeneratorPage() {
   const [orders, setOrders] = useState<Order[]>(() => CafeStore.getInitialOrders());
   const [selectedTableNum, setSelectedTableNum] = useState<string>('Meja 01');
   const [activeOrderModal, setActiveOrderModal] = useState<Order | null>(null);
-  const [activeFloor, setActiveFloor] = useState<'Lantai 1' | 'Lantai 2'>('Lantai 1');
+  const [floors, setFloors] = useState<string[]>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('aruna_cafe_floors');
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        } catch {}
+      }
+    }
+    return ['Lantai 1', 'Lantai 2'];
+  });
+  const [activeFloor, setActiveFloor] = useState<string>('Lantai 1');
+  const [isAddFloorOpen, setIsAddFloorOpen] = useState(false);
+  const [newFloorName, setNewFloorName] = useState('');
+  const [newTableFloor, setNewTableFloor] = useState<string>('Lantai 1');
   const [loading, setLoading] = useState(false);
   const [session, setSession] = useState<any>(null);
   
@@ -197,20 +212,60 @@ export default function TableQRGeneratorPage() {
 
     setIsSubmitting(true);
     try {
+      const targetFloor = newTableFloor || activeFloor;
       await CafeStore.addTable({
         table_number: cleanNumber,
         capacity: Number(newCapacity) || 4,
         status: 'available',
-        floor: activeFloor,
+        floor: targetFloor,
       });
       await loadTables();
       setIsAddOpen(false);
       setNewTableNumber('');
       setNewCapacity(4);
-      showFeedback('success', `Meja baru "${cleanNumber}" dan QR code berhasil dibuat!`);
+      setActiveFloor(targetFloor);
+      setSelectedTableNum(cleanNumber);
+      showFeedback('success', `Meja baru "${cleanNumber}" (${newCapacity} kursi) berhasil dibuat di ${targetFloor}!`);
     } catch (err) {
       console.error(err);
       showFeedback('error', 'Gagal menambahkan meja baru');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleCreateFloor = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = newFloorName.trim();
+    if (!clean) {
+      showFeedback('error', 'Nama lantai / area wajib diisi');
+      return;
+    }
+    if (floors.some(f => f.toLowerCase() === clean.toLowerCase())) {
+      showFeedback('error', `Lantai "${clean}" sudah ada`);
+      return;
+    }
+    const updated = [...floors, clean];
+    setFloors(updated);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('aruna_cafe_floors', JSON.stringify(updated));
+    }
+    setActiveFloor(clean);
+    setIsAddFloorOpen(false);
+    setNewFloorName('');
+    showFeedback('success', `Lantai / area baru "${clean}" berhasil ditambahkan!`);
+  };
+
+  const handleUpdateCapacity = async (tableNum: string, newCap: number) => {
+    if (newCap < 1 || newCap > 50) return;
+    setIsSubmitting(true);
+    try {
+      await CafeStore.updateTableCapacity(tableNum, newCap);
+      await loadTables();
+      showFeedback('success', `Kapasitas ${tableNum} diubah menjadi ${newCap} kursi`);
+    } catch (err) {
+      console.error(err);
+      showFeedback('error', `Gagal mengubah kapasitas ${tableNum}`);
     } finally {
       setIsSubmitting(false);
     }
@@ -220,7 +275,7 @@ export default function TableQRGeneratorPage() {
     if (!deletingTable) return;
     setIsSubmitting(true);
     try {
-      await CafeStore.deleteTable(deletingTable.id);
+      await CafeStore.deleteTable(deletingTable.table_number || deletingTable.id);
       await loadTables();
       showFeedback('success', `Meja "${deletingTable.table_number}" berhasil dihapus`);
       setDeletingTable(null);
@@ -367,7 +422,7 @@ export default function TableQRGeneratorPage() {
                   </div>
                 </div>
 
-                {/* Button Cetak QR Meja */}
+                {/* Button Cetak QR Meja & Tambah Meja */}
                 <button
                   type="button"
                   onClick={handlePrintAll}
@@ -376,10 +431,21 @@ export default function TableQRGeneratorPage() {
                   <QrCode className="w-3.5 h-3.5" />
                   <span>Cetak QR meja</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNewTableFloor(activeFloor);
+                    setIsAddOpen(true);
+                  }}
+                  className="px-3.5 py-1.5 rounded-xl bg-[#1b3728] hover:bg-[#152c20] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Tambah Meja</span>
+                </button>
               </div>
             </div>
 
-            {/* Floor row: Lantai 1 & Occupancy count */}
+            {/* Floor row: Lantai & Occupancy count */}
             {(() => {
               const activeSession = session || (typeof window !== 'undefined' ? AdminAuth.getSession() : null);
               const curShift = activeSession?.shift || 'Shift Pagi';
@@ -395,31 +461,46 @@ export default function TableQRGeneratorPage() {
                 return orderShift === curShift;
               });
 
-              // Hitung meja berdasarkan Lantai yang dipilih
-              const isLantai1 = activeFloor === 'Lantai 1';
-              const startNum = isLantai1 ? 1 : 15;
-              const floorCount = 14;
-
-              // Pastikan selalu tampil 14 meja rapi per lantai (Lantai 1: Meja 01-14, Lantai 2: Meja 15-28)
-              const gridTables = Array.from({ length: floorCount }, (_, idx) => {
-                const targetNum = startNum + idx;
-                const numStr = String(targetNum).padStart(2, '0');
-                const tblName = `Meja ${numStr}`;
-                const existing = tables.find(t => {
-                  const tNum = parseInt(t.table_number.replace(/\D/g, ''), 10);
-                  return tNum === targetNum;
-                });
-                return existing || {
-                  id: `tbl-${numStr}`,
-                  table_number: tblName,
-                  capacity: 4,
-                  status: 'available' as const,
-                  floor: activeFloor,
-                  orderUrl: `/order?table=${encodeURIComponent(tblName)}`,
-                };
+              // Ambil meja sesuai lantai yang aktif
+              const currentFloorTables = tables.filter(t => {
+                if (t.floor) return t.floor === activeFloor;
+                const tNum = parseInt(t.table_number.replace(/\D/g, ''), 10) || 0;
+                if (activeFloor === 'Lantai 1') return tNum <= 14;
+                if (activeFloor === 'Lantai 2') return tNum > 14 && tNum <= 28;
+                return false;
               });
 
-              const occupiedCount = gridTables.filter(t => {
+              // Jika lantai default (Lantai 1 / 2) memiliki kurang dari 14 meja, sediakan 14 meja default
+              let displayTables = [...currentFloorTables];
+              if (activeFloor === 'Lantai 1' || activeFloor === 'Lantai 2') {
+                const isL1 = activeFloor === 'Lantai 1';
+                const startNum = isL1 ? 1 : 15;
+                for (let i = 0; i < 14; i++) {
+                  const targetNum = startNum + i;
+                  const numStr = String(targetNum).padStart(2, '0');
+                  const tblName = `Meja ${numStr}`;
+                  if (!displayTables.some(t => parseInt(t.table_number.replace(/\D/g, ''), 10) === targetNum)) {
+                    displayTables.push({
+                      id: `tbl-${numStr}`,
+                      table_number: tblName,
+                      capacity: 4,
+                      status: 'available' as const,
+                      floor: activeFloor,
+                      orderUrl: `/order?table=${encodeURIComponent(tblName)}`,
+                    });
+                  }
+                }
+              }
+
+              // Urutkan nomor meja
+              displayTables.sort((a, b) => {
+                const numA = parseInt(a.table_number.replace(/\D/g, ''), 10) || 0;
+                const numB = parseInt(b.table_number.replace(/\D/g, ''), 10) || 0;
+                if (numA !== numB) return numA - numB;
+                return a.table_number.localeCompare(b.table_number, undefined, { numeric: true });
+              });
+
+              const occupiedCount = displayTables.filter(t => {
                 const numOnly = t.table_number.replace(/\D/g, '').padStart(2, '0');
                 const hasOrder = activeTodayOrders.some(o => o.table_number.replace(/\D/g, '').padStart(2, '0') === numOnly);
                 return hasOrder || t.status === 'occupied';
@@ -429,8 +510,8 @@ export default function TableQRGeneratorPage() {
               const selectedActiveOrder = activeTodayOrders.find(
                 o => o.table_number.replace(/\D/g, '').padStart(2, '0') === selectedNumOnly
               );
-              const selectedTableObj = gridTables.find(
-                t => t.table_number.replace(/\D/g, '').padStart(2, '0') === selectedNumOnly
+              const selectedTableObj = displayTables.find(
+                t => t.table_number.replace(/\D/g, '').padStart(2, '0') === selectedNumOnly || t.table_number.toLowerCase() === selectedTableNum.toLowerCase()
               );
               const isSelectedManualOccupied = selectedTableObj?.status === 'occupied' && !selectedActiveOrder;
               const isSelectedOccupied = Boolean(selectedActiveOrder) || isSelectedManualOccupied;
@@ -438,95 +519,121 @@ export default function TableQRGeneratorPage() {
               return (
                 <>
                   <div className="flex items-center justify-between flex-wrap gap-3">
-                    {/* Switcher Lantai 1 & Lantai 2 */}
-                    <div className="flex items-center gap-1.5 p-1 bg-stone-100 rounded-2xl border border-stone-200">
+                    {/* Switcher Lantai 1, Lantai 2, dst */}
+                    <div className="flex items-center gap-1.5 p-1 bg-stone-100 rounded-2xl border border-stone-200 flex-wrap">
+                      {floors.map((fl) => (
+                        <button
+                          key={fl}
+                          type="button"
+                          onClick={() => {
+                            setActiveFloor(fl);
+                            const firstTbl = tables.find(t => (t.floor || 'Lantai 1') === fl);
+                            if (firstTbl) setSelectedTableNum(firstTbl.table_number);
+                            else if (fl === 'Lantai 1') setSelectedTableNum('Meja 01');
+                            else if (fl === 'Lantai 2') setSelectedTableNum('Meja 15');
+                          }}
+                          className={`px-4 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                            activeFloor === fl
+                              ? 'bg-[#1b3728] text-white shadow-xs'
+                              : 'text-stone-600 hover:text-stone-900 hover:bg-stone-200/60'
+                          }`}
+                        >
+                          <Building2 className="w-3.5 h-3.5" />
+                          <span>{fl}</span>
+                        </button>
+                      ))}
                       <button
                         type="button"
-                        onClick={() => {
-                          setActiveFloor('Lantai 1');
-                          setSelectedTableNum('Meja 01');
-                        }}
-                        className={`px-4 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                          activeFloor === 'Lantai 1'
-                            ? 'bg-[#1b3728] text-white shadow-xs'
-                            : 'text-stone-600 hover:text-stone-900 hover:bg-stone-200/60'
-                        }`}
+                        onClick={() => setIsAddFloorOpen(true)}
+                        className="px-3 py-1.5 rounded-xl text-xs font-bold text-stone-600 hover:text-stone-900 hover:bg-stone-200/60 transition-colors flex items-center gap-1 cursor-pointer border border-dashed border-stone-300"
+                        title="Tambah Lantai / Area Baru"
                       >
-                        <Building2 className="w-3.5 h-3.5" />
-                        <span>Lantai 1</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveFloor('Lantai 2');
-                          setSelectedTableNum('Meja 15');
-                        }}
-                        className={`px-4 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                          activeFloor === 'Lantai 2'
-                            ? 'bg-[#1b3728] text-white shadow-xs'
-                            : 'text-stone-600 hover:text-stone-900 hover:bg-stone-200/60'
-                        }`}
-                      >
-                        <Building2 className="w-3.5 h-3.5" />
-                        <span>Lantai 2</span>
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Tambah Lantai</span>
                       </button>
                     </div>
 
                     <span className="text-xs text-stone-500 font-medium">
-                      <strong className="text-stone-800 font-bold">{occupiedCount}</strong> dari {gridTables.length} meja terisi ({activeFloor})
+                      <strong className="text-stone-800 font-bold">{occupiedCount}</strong> dari {displayTables.length} meja terisi ({activeFloor})
                     </span>
                   </div>
 
                   {/* Indicator Bar Berdasarkan Lantai */}
                   <div className="w-full max-w-xl mx-auto py-2.5 bg-[#1b3728] text-white rounded-xl text-center text-xs font-bold uppercase tracking-widest shadow-2xs">
-                    {isLantai1 ? 'BAR & KASIR (LANTAI 1)' : 'AREA SANTAI & MEZZANINE (LANTAI 2)'}
+                    {activeFloor === 'Lantai 1'
+                      ? 'BAR & KASIR (LANTAI 1)'
+                      : activeFloor === 'Lantai 2'
+                      ? 'AREA SANTAI & MEZZANINE (LANTAI 2)'
+                      : `AREA ${activeFloor.toUpperCase()}`}
                   </div>
 
-                  {/* 14 Tables Grid (7 Columns on desktop matching Screenshot 6) */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 sm:gap-3.5">
-                    {gridTables.map((tbl) => {
-                      const tableNumOnly = tbl.table_number.replace(/\D/g, '').padStart(2, '0');
-                      const cleanTblName = `Meja ${tableNumOnly}`;
-                      const activeOrder = activeTodayOrders.find(
-                        o => o.table_number.replace(/\D/g, '').padStart(2, '0') === tableNumOnly
-                      );
-                      const isOrderOccupied = Boolean(activeOrder);
-                      const isManualOccupied = tbl.status === 'occupied' && !isOrderOccupied;
-                      const isOccupied = isOrderOccupied || isManualOccupied;
-                      const isSelected = selectedTableNum === cleanTblName;
+                  {/* Tables Grid */}
+                  {displayTables.length === 0 ? (
+                    <div className="text-center py-12 px-4 rounded-2xl border-2 border-dashed border-stone-200 bg-stone-50/50">
+                      <p className="text-xs font-bold text-stone-700">Belum ada meja di {activeFloor}</p>
+                      <p className="text-[11px] text-stone-400 mt-1">Klik tombol "+ Tambah Meja" untuk menambahkan meja di lantai ini.</p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNewTableFloor(activeFloor);
+                          setIsAddOpen(true);
+                        }}
+                        className="mt-3 px-4 py-2 rounded-xl bg-[#1b3728] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Tambah Meja di {activeFloor}</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 sm:gap-3.5">
+                      {displayTables.map((tbl) => {
+                        const tableNumOnly = tbl.table_number.replace(/\D/g, '').padStart(2, '0');
+                        const cleanTblName = tbl.table_number.includes('Meja') ? tbl.table_number : `Meja ${tableNumOnly}`;
+                        const activeOrder = activeTodayOrders.find(
+                          o => o.table_number.replace(/\D/g, '').padStart(2, '0') === tableNumOnly || o.table_number.toLowerCase() === tbl.table_number.toLowerCase()
+                        );
+                        const isOrderOccupied = Boolean(activeOrder);
+                        const isManualOccupied = tbl.status === 'occupied' && !isOrderOccupied;
+                        const isOccupied = isOrderOccupied || isManualOccupied;
+                        const isSelected = selectedTableNum.toLowerCase() === tbl.table_number.toLowerCase() || selectedTableNum === cleanTblName;
 
-                      return (
-                        <div
-                          key={tbl.id}
-                          onClick={() => setSelectedTableNum(cleanTblName)}
-                          className={`rounded-2xl p-4 flex flex-col items-center justify-center text-center transition-all cursor-pointer relative ${
-                            isSelected
-                              ? 'ring-2 ring-[#1b3728] shadow-md scale-102 z-10'
-                              : 'hover:shadow-xs'
-                          } ${
-                            isOccupied
-                              ? 'bg-[#dce7de] border border-[#b2cbb6] text-[#1b3728]'
-                              : 'bg-white border border-stone-200 text-stone-700 hover:border-stone-300'
-                          }`}
-                        >
-                          <UtensilsCrossed className={`w-5 h-5 mb-2 ${isOccupied ? 'text-[#1b3728]' : 'text-stone-400'}`} />
-                          <span className="text-xs font-bold block leading-tight">
-                            {cleanTblName}
-                          </span>
-                          <span className={`text-[10px] mt-1 font-medium block ${
-                            isOccupied ? 'text-[#1b3728] font-bold' : 'text-stone-400'
-                          }`}>
-                            {isOrderOccupied ? 'Terisi' : isManualOccupied ? 'Walk-in' : 'Kosong'}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
+                        return (
+                          <div
+                            key={tbl.id}
+                            onClick={() => setSelectedTableNum(tbl.table_number)}
+                            className={`rounded-2xl p-3.5 flex flex-col items-center justify-center text-center transition-all cursor-pointer relative ${
+                              isSelected
+                                ? 'ring-2 ring-[#1b3728] shadow-md scale-102 z-10'
+                                : 'hover:shadow-xs'
+                            } ${
+                              isOccupied
+                                ? 'bg-[#dce7de] border border-[#b2cbb6] text-[#1b3728]'
+                                : 'bg-white border border-stone-200 text-stone-700 hover:border-stone-300'
+                            }`}
+                          >
+                            <UtensilsCrossed className={`w-5 h-5 mb-1.5 ${isOccupied ? 'text-[#1b3728]' : 'text-stone-400'}`} />
+                            <span className="text-xs font-bold block leading-tight">
+                              {tbl.table_number}
+                            </span>
+                            <span className="text-[10px] text-stone-500 font-medium mt-0.5 flex items-center justify-center gap-1">
+                              <Users className="w-2.5 h-2.5 text-stone-400" />
+                              <span>{tbl.capacity} kursi</span>
+                            </span>
+                            <span className={`text-[10px] mt-1 font-bold block ${
+                              isOccupied ? 'text-[#1b3728]' : 'text-stone-400 font-medium'
+                            }`}>
+                              {isOrderOccupied ? 'Terisi' : isManualOccupied ? 'Walk-in' : 'Kosong'}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
 
                   {/* Bottom Selected Table Preview Drawer (Figma Screenshot 6) */}
                   <div className="bg-stone-50 border border-stone-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in duration-200">
-                    <div>
-                      <div className="flex items-center gap-2">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <h3 className="text-sm font-bold text-stone-900 leading-tight">
                           {selectedTableNum}
                         </h3>
@@ -537,8 +644,36 @@ export default function TableQRGeneratorPage() {
                         }`}>
                           {selectedActiveOrder ? 'Terisi (Ada Pesanan)' : isSelectedManualOccupied ? 'Terisi (Walk-in)' : 'Kosong'}
                         </span>
+
+                        {/* Pengatur Cepat Kapasitas Kursi */}
+                        {selectedTableObj && (
+                          <div className="inline-flex items-center gap-1 bg-white border border-stone-300 rounded-xl px-2.5 py-0.5 text-xs font-bold text-stone-700 shadow-2xs">
+                            <Users className="w-3.5 h-3.5 text-stone-500" />
+                            <span>{selectedTableObj.capacity} Kursi</span>
+                            <div className="flex items-center gap-0.5 ml-1">
+                              <button
+                                type="button"
+                                disabled={isSubmitting || selectedTableObj.capacity <= 1}
+                                onClick={() => handleUpdateCapacity(selectedTableNum, selectedTableObj.capacity - 1)}
+                                className="w-4 h-4 rounded bg-stone-100 hover:bg-stone-200 text-stone-700 flex items-center justify-center cursor-pointer disabled:opacity-40"
+                                title="Kurangi 1 kursi"
+                              >
+                                -
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isSubmitting || selectedTableObj.capacity >= 50}
+                                onClick={() => handleUpdateCapacity(selectedTableNum, selectedTableObj.capacity + 1)}
+                                className="w-4 h-4 rounded bg-stone-100 hover:bg-stone-200 text-stone-700 flex items-center justify-center cursor-pointer disabled:opacity-40"
+                                title="Tambah 1 kursi"
+                              >
+                                +
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
-                      <p className="text-xs text-stone-500 font-medium mt-1">
+                      <p className="text-xs text-stone-500 font-medium">
                         {selectedActiveOrder ? (
                           <>
                             Pesanan aktif · {new Date(selectedActiveOrder.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} · #{selectedActiveOrder.order_number} · <strong className="text-stone-800">{selectedActiveOrder.customer_name}</strong>
@@ -586,7 +721,7 @@ export default function TableQRGeneratorPage() {
                           <button
                             type="button"
                             onClick={() => {
-                              const tblObj = tables.find(t => t.table_number.replace(/\D/g, '').padStart(2, '0') === selectedNumOnly);
+                              const tblObj = tables.find(t => t.table_number.replace(/\D/g, '').padStart(2, '0') === selectedNumOnly || t.table_number === selectedTableNum);
                               if (tblObj) handlePrintSingle(tblObj);
                             }}
                             className="px-3.5 py-2 rounded-xl bg-white hover:bg-stone-100 border border-stone-300 text-stone-700 text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
@@ -609,7 +744,7 @@ export default function TableQRGeneratorPage() {
                           <button
                             type="button"
                             onClick={() => {
-                              const tblObj = tables.find(t => t.table_number.replace(/\D/g, '').padStart(2, '0') === selectedNumOnly);
+                              const tblObj = tables.find(t => t.table_number.replace(/\D/g, '').padStart(2, '0') === selectedNumOnly || t.table_number === selectedTableNum);
                               if (tblObj) handlePrintSingle(tblObj);
                             }}
                             className="px-4 py-2 rounded-xl bg-[#1b3728] hover:bg-[#152c20] text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
@@ -619,6 +754,20 @@ export default function TableQRGeneratorPage() {
                           </button>
                         </>
                       )}
+
+                      {/* Tombol Hapus Meja */}
+                      <button
+                        type="button"
+                        disabled={isSubmitting}
+                        onClick={() => {
+                          const tblToDel = tables.find(t => t.table_number.toLowerCase() === selectedTableNum.toLowerCase()) || selectedTableObj;
+                          if (tblToDel) setDeletingTable(tblToDel);
+                        }}
+                        className="p-2 rounded-xl text-stone-400 hover:text-rose-600 hover:bg-rose-50 border border-stone-200 hover:border-rose-200 transition-colors cursor-pointer disabled:opacity-50"
+                        title={`Hapus ${selectedTableNum}`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </div>
                   </div>
                 </>
@@ -790,12 +939,27 @@ export default function TableQRGeneratorPage() {
                 <input
                   type="text"
                   required
-                  placeholder="Contoh: Meja 08, Meja Bar 01, VIP 1"
+                  placeholder="Contoh: Meja 29, Meja Bar 01, Meja VIP"
                   value={newTableNumber}
                   onChange={(e) => setNewTableNumber(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 font-bold text-stone-900 focus:outline-none focus:border-[#c87a58] focus:ring-1 focus:ring-[#c87a58]"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 font-bold text-stone-900 focus:outline-none focus:border-[#1b3728] focus:ring-1 focus:ring-[#1b3728]"
                 />
                 <p className="text-[10px] text-stone-400 mt-1">Nama ini akan tercetak di stiker dan terkunci saat tamu scan QR.</p>
+              </div>
+
+              <div>
+                <label className="block font-bold text-stone-700 mb-1">
+                  Pilih Lantai / Area <span className="text-rose-500">*</span>
+                </label>
+                <select
+                  value={newTableFloor}
+                  onChange={(e) => setNewTableFloor(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 font-bold text-stone-900 focus:outline-none focus:border-[#1b3728] focus:ring-1 focus:ring-[#1b3728] bg-white cursor-pointer"
+                >
+                  {floors.map(fl => (
+                    <option key={fl} value={fl}>{fl}</option>
+                  ))}
+                </select>
               </div>
 
               <div>
@@ -809,7 +973,7 @@ export default function TableQRGeneratorPage() {
                   required
                   value={newCapacity}
                   onChange={(e) => setNewCapacity(Number(e.target.value))}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 font-bold text-stone-900 focus:outline-none focus:border-[#c87a58] focus:ring-1 focus:ring-[#c87a58]"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 font-bold text-stone-900 focus:outline-none focus:border-[#1b3728] focus:ring-1 focus:ring-[#1b3728]"
                 />
               </div>
 
@@ -824,9 +988,66 @@ export default function TableQRGeneratorPage() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-5 py-2.5 rounded-xl bg-[#c87a58] hover:bg-[#b86948] text-white font-black uppercase tracking-wider cursor-pointer active:scale-95 disabled:opacity-50"
+                  className="px-5 py-2.5 rounded-xl bg-[#1b3728] hover:bg-[#152c20] text-white font-bold cursor-pointer active:scale-95 disabled:opacity-50"
                 >
                   {isSubmitting ? 'Membuat QR...' : 'Buat Meja & QR'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: TAMBAH LANTAI / AREA BARU */}
+      {isAddFloorOpen && (
+        <div className="print:hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-sm rounded-2xl p-6 shadow-2xl border border-stone-200 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-stone-100">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-[#1b3728]/10 text-[#1b3728] flex items-center justify-center">
+                  <Building2 className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-stone-900 uppercase">Tambah Lantai / Area</h3>
+                  <p className="text-[11px] text-stone-500">Buat zona meja baru (Lantai 3, Rooftop, dsb.)</p>
+                </div>
+              </div>
+              <button 
+                onClick={() => setIsAddFloorOpen(false)}
+                className="text-stone-400 hover:text-stone-600 p-1 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateFloor} className="space-y-4 text-xs">
+              <div>
+                <label className="block font-bold text-stone-700 mb-1">
+                  Nama Lantai / Area <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Contoh: Lantai 3, Rooftop, Area Outdoor, VIP Room"
+                  value={newFloorName}
+                  onChange={(e) => setNewFloorName(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 font-bold text-stone-900 focus:outline-none focus:border-[#1b3728] focus:ring-1 focus:ring-[#1b3728]"
+                />
+              </div>
+
+              <div className="pt-2 flex items-center justify-end gap-2 border-t border-stone-100">
+                <button
+                  type="button"
+                  onClick={() => setIsAddFloorOpen(false)}
+                  className="px-4 py-2.5 rounded-xl font-bold text-stone-600 hover:bg-stone-100 cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 rounded-xl bg-[#1b3728] hover:bg-[#152c20] text-white font-bold cursor-pointer active:scale-95"
+                >
+                  Tambah Lantai
                 </button>
               </div>
             </form>
