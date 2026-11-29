@@ -92,10 +92,10 @@ export default function TableQRGeneratorPage() {
     setTimeout(() => setFeedback(null), 3500);
   };
 
-  const loadTables = useCallback(async () => {
+  const loadTables = useCallback(async (force = false) => {
     const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
     try {
-      const rawTables = await CafeStore.getTables();
+      const rawTables = await CafeStore.getTables(force);
       const withQr = await Promise.all(
         rawTables.map(async (tbl) => {
           const orderUrl = `${origin}/order?table=${encodeURIComponent(tbl.table_number)}`;
@@ -261,7 +261,7 @@ export default function TableQRGeneratorPage() {
     setIsSubmitting(true);
     try {
       await CafeStore.updateTableCapacity(tableNum, newCap);
-      await loadTables();
+      await loadTables(true);
       showFeedback('success', `Kapasitas ${tableNum} diubah menjadi ${newCap} kursi`);
     } catch (err) {
       console.error(err);
@@ -276,7 +276,7 @@ export default function TableQRGeneratorPage() {
     setIsSubmitting(true);
     try {
       await CafeStore.deleteTable(deletingTable.table_number || deletingTable.id);
-      await loadTables();
+      await loadTables(true);
       showFeedback('success', `Meja "${deletingTable.table_number}" berhasil dihapus`);
       setDeletingTable(null);
     } catch (err) {

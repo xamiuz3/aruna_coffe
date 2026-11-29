@@ -222,7 +222,14 @@ export const CafeStore = {
     memoryCacheTables = null;
     if (isSupabaseConfigured && supabase) {
       try {
-        await supabase.from('tables').insert(newTable);
+        const { data, error } = await supabase.from('tables').insert({
+          table_number: table.table_number,
+          capacity: table.capacity,
+          status: table.status,
+        }).select().single();
+        if (!error && data?.id) {
+          newTable.id = data.id;
+        }
       } catch (err) {
         console.warn('Supabase insert table error:', err);
       }
@@ -230,6 +237,13 @@ export const CafeStore = {
     const tables = getStorage<TableItem[]>(STORAGE_KEY_TABLES, INITIAL_TABLES);
     const updated = [...tables, newTable];
     setStorage(STORAGE_KEY_TABLES, updated);
+    memoryCacheTables = { data: updated, timestamp: Date.now() };
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('arjuna_store_updated', {
+        detail: { type: 'table_added', table: newTable }
+      }));
+    }
     return newTable;
   },
 
@@ -237,10 +251,15 @@ export const CafeStore = {
     memoryCacheTables = null;
     const numOnly = tableIdOrNumber.replace(/\D/g, '').padStart(2, '0');
     const cleanName = `Meja ${numOnly}`;
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tableIdOrNumber);
 
     if (isSupabaseConfigured && supabase) {
       try {
-        await supabase.from('tables').delete().or(`id.eq.${tableIdOrNumber},table_number.eq.${cleanName}`);
+        if (isUuid) {
+          await supabase.from('tables').delete().eq('id', tableIdOrNumber);
+        } else {
+          await supabase.from('tables').delete().or(`table_number.eq.${cleanName},table_number.eq.${tableIdOrNumber}`);
+        }
       } catch (err) {
         console.warn('Supabase delete table error:', err);
       }
@@ -265,13 +284,25 @@ export const CafeStore = {
     memoryCacheTables = null;
     const numOnly = tableNumberOrId.replace(/\D/g, '').padStart(2, '0');
     const cleanName = `Meja ${numOnly}`;
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tableNumberOrId);
 
     if (isSupabaseConfigured && supabase) {
       try {
-        await supabase
-          .from('tables')
-          .update({ capacity })
-          .or(`id.eq.${tableNumberOrId},table_number.eq.${cleanName}`);
+        let query = supabase.from('tables').update({ capacity });
+        if (isUuid) {
+          query = query.eq('id', tableNumberOrId);
+        } else {
+          query = query.eq('table_number', cleanName);
+        }
+        const { data, error } = await query.select();
+        if (!error && (!data || data.length === 0)) {
+          // If record does not exist in Supabase yet, insert it
+          await supabase.from('tables').insert({
+            table_number: cleanName,
+            capacity,
+            status: 'available',
+          });
+        }
       } catch (err) {
         console.warn('Supabase update table capacity error:', err);
       }
@@ -312,13 +343,17 @@ export const CafeStore = {
     memoryCacheTables = null;
     const numOnly = tableNumberOrId.replace(/\D/g, '').padStart(2, '0');
     const cleanName = `Meja ${numOnly}`;
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tableNumberOrId);
 
     if (isSupabaseConfigured && supabase) {
       try {
-        await supabase
-          .from('tables')
-          .update({ status })
-          .or(`id.eq.${tableNumberOrId},table_number.eq.${cleanName}`);
+        let query = supabase.from('tables').update({ status });
+        if (isUuid) {
+          query = query.eq('id', tableNumberOrId);
+        } else {
+          query = query.eq('table_number', cleanName);
+        }
+        await query;
       } catch (err) {
         console.warn('Supabase update table status error:', err);
       }
