@@ -250,10 +250,10 @@ export default function KasirDashboard() {
     return getWitaShift(order.created_at);
   };
 
-  // Filter pesanan sesuai shift aktif; reservasi dan Admin Owner tampil lintas shift agar jadwal kedatangan tidak terlewat
+  // Filter pesanan dan reservasi ketat sesuai shift aktif kasir (Admin Owner dapat melihat seluruh shift)
   const shiftOrders = activeShiftName === 'Admin Owner'
     ? orders
-    : orders.filter(o => o.order_type === 'reservation' || getOrderShift(o) === activeShiftName);
+    : orders.filter(o => getOrderShift(o) === activeShiftName);
 
   // Counts for tabs & top stats (khusus shift aktif)
   const allCount = shiftOrders.length;

@@ -3,6 +3,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { CafeStore } from '@/lib/store';
+import { AdminAuth } from '@/lib/auth';
+import { getWitaShift } from '@/lib/time';
 import { Order, RawMaterial, MenuItem } from '@/lib/types';
 import { RealtimeOrders } from '@/lib/realtime';
 import { 
@@ -116,10 +118,16 @@ export function AdminTopNav({
   }, []);
 
   // 4. Generate Structured Notifications
-  // a) Pesanan Masuk (Order & Reservasi)
-  const pendingOrders = orders.filter(
-    (o) => o.status === 'pending_payment' || o.status === 'confirmed'
-  );
+  // a) Pesanan Masuk (Order & Reservasi) khusus shift kasir yang aktif
+  const currentSession = typeof window !== 'undefined' ? AdminAuth.getSession() : null;
+  const activeShift = currentSession?.shift || 'Shift Pagi';
+
+  const pendingOrders = orders.filter((o) => {
+    if (o.status !== 'pending_payment' && o.status !== 'confirmed') return false;
+    if (currentSession?.shift === 'Admin Owner') return true;
+    const orderShift = o.shift || getWitaShift(o.created_at);
+    return orderShift === activeShift;
+  });
 
   const orderNotifications = pendingOrders.map((o) => {
     const isQris = o.payment_method === 'qris';
