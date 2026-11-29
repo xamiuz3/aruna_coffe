@@ -163,6 +163,16 @@ class RealtimeOrderManager {
             }
           }
         )
+        .on(
+          'postgres_changes',
+          { event: 'DELETE', schema: 'public', table: 'orders' },
+          (payload) => {
+            const oldOrder = payload.old as { id?: string };
+            if (oldOrder?.id) {
+              this.notifyListeners({ type: 'DELETE_ORDER', orderId: oldOrder.id });
+            }
+          }
+        )
         .subscribe();
     } catch (err) {
       console.warn('Failed to subscribe to Supabase Realtime channel:', err);

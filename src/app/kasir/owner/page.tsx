@@ -1,31 +1,16 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
 import { CafeStore } from '@/lib/store';
 import { Order } from '@/lib/types';
-import { AdminAuth } from '@/lib/auth';
 import { RealtimeOrders } from '@/lib/realtime';
+import { getWitaDateStr, formatWitaTime } from '@/lib/time';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { 
-  TrendingUp, 
-  TrendingDown, 
-  DollarSign, 
-  Calendar, 
-  CreditCard, 
-  ArrowUpRight, 
-  ArrowDownRight, 
   Download, 
-  Filter, 
-  PieChart, 
-  BarChart3, 
-  FileSpreadsheet, 
   Search,
-  Bell,
-  CalendarDays,
-  UtensilsCrossed,
   ShieldCheck,
-  ChevronRight
+  ArrowUpRight
 } from 'lucide-react';
 
 export default function AdminOwnerDashboard() {
@@ -44,7 +29,7 @@ export default function AdminOwnerDashboard() {
     });
     const handleUpdate = () => load();
     window.addEventListener('arjuna_store_updated', handleUpdate);
-    const poll = setInterval(load, 5000);
+    const poll = setInterval(load, 4000);
     return () => {
       clearInterval(poll);
       unsubscribeRealtime();
@@ -52,40 +37,28 @@ export default function AdminOwnerDashboard() {
     };
   }, []);
 
-  const session = typeof window !== 'undefined' ? AdminAuth.getSession() : null;
-
   // Hanya hitung pesanan yang sudah terkonfirmasi / diproses / selesai (sinkron dengan Kasir & Rekap Shift)
   const validOrders = orders.filter(
     o => o.status === 'confirmed' || o.status === 'processing' || o.status === 'completed'
   );
 
-  const now = new Date();
-  const todayStr = now.toDateString();
-  const yesterdayDate = new Date(now);
-  yesterdayDate.setDate(yesterdayDate.getDate() - 1);
-  const yesterdayStr = yesterdayDate.toDateString();
+  const todayWita = getWitaDateStr();
+  const yesterdayWita = getWitaDateStr(undefined, -1);
+  const weekStartWita = getWitaDateStr(undefined, -6);
+  const prevWeekStartWita = getWitaDateStr(undefined, -13);
+  const currentMonthPrefix = todayWita.slice(0, 7);
 
-  const sevenDaysAgo = new Date(now);
-  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
-  sevenDaysAgo.setHours(0, 0, 0, 0);
-
-  const prevSevenDaysStart = new Date(sevenDaysAgo);
-  prevSevenDaysStart.setDate(prevSevenDaysStart.getDate() - 7);
-
-  const currentMonth = now.getMonth();
-  const currentYear = now.getFullYear();
-
-  const todayOrders = validOrders.filter(o => new Date(o.created_at).toDateString() === todayStr);
-  const yesterdayOrders = validOrders.filter(o => new Date(o.created_at).toDateString() === yesterdayStr);
-  const weekOrders = validOrders.filter(o => new Date(o.created_at) >= sevenDaysAgo);
+  const todayOrders = validOrders.filter(o => getWitaDateStr(o.created_at) === todayWita);
+  const yesterdayOrders = validOrders.filter(o => getWitaDateStr(o.created_at) === yesterdayWita);
+  const weekOrders = validOrders.filter(o => {
+    const dStr = getWitaDateStr(o.created_at);
+    return dStr >= weekStartWita && dStr <= todayWita;
+  });
   const prevWeekOrders = validOrders.filter(o => {
-    const d = new Date(o.created_at);
-    return d >= prevSevenDaysStart && d < sevenDaysAgo;
+    const dStr = getWitaDateStr(o.created_at);
+    return dStr >= prevWeekStartWita && dStr < weekStartWita;
   });
-  const monthOrders = validOrders.filter(o => {
-    const d = new Date(o.created_at);
-    return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
-  });
+  const monthOrders = validOrders.filter(o => getWitaDateStr(o.created_at).startsWith(currentMonthPrefix));
 
   const todayRevenue = todayOrders.reduce((sum, o) => sum + o.total_amount, 0);
   const yesterdayRevenue = yesterdayOrders.reduce((sum, o) => sum + o.total_amount, 0);
@@ -107,16 +80,15 @@ export default function AdminOwnerDashboard() {
   const qrisPercentage = totalAllMethods > 0 ? Math.round((totalQris / totalAllMethods) * 100) : 0;
   const cashPercentage = totalAllMethods > 0 ? 100 - qrisPercentage : 0;
 
-  // Real 7-day trend chart from actual orders
+  // Tren 7 hari terakhir berbasis kalender WITA
   const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
   const rawTrend = Array.from({ length: 7 }, (_, idx) => {
-    const d = new Date(now);
-    d.setDate(d.getDate() - (6 - idx));
-    const dStr = d.toDateString();
+    const dStr = getWitaDateStr(undefined, -(6 - idx));
+    const dayIdx = new Date(`${dStr}T12:00:00+08:00`).getDay();
     const amount = validOrders
-      .filter(o => new Date(o.created_at).toDateString() === dStr)
+      .filter(o => getWitaDateStr(o.created_at) === dStr)
       .reduce((s, o) => s + o.total_amount, 0);
-    return { day: dayNames[d.getDay()], amount };
+    return { day: dayNames[dayIdx], amount };
   });
   const maxTrendAmount = Math.max(...rawTrend.map(t => t.amount), 1);
   const weeklyTrend = rawTrend.map(t => ({
@@ -125,24 +97,27 @@ export default function AdminOwnerDashboard() {
   }));
   const avgDailyRevenue = Math.round(weekRevenue / 7);
 
-  // Filter orders for Rincian Transaksi Keseluruhan table based on filterPeriod
+  // Filter pesanan sesuai periode aktif (WITA)
   const periodFilteredOrders = validOrders.filter(o => {
-    const d = new Date(o.created_at);
-    if (filterPeriod === 'today') return d.toDateString() === todayStr;
-    if (filterPeriod === 'week') return d >= sevenDaysAgo;
-    if (filterPeriod === 'month') return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
+    const dStr = getWitaDateStr(o.created_at);
+    if (!dStr) return false;
+    if (filterPeriod === 'today') return dStr === todayWita;
+    if (filterPeriod === 'week') return dStr >= weekStartWita && dStr <= todayWita;
+    if (filterPeriod === 'month') return dStr.startsWith(currentMonthPrefix);
     return true;
   });
 
-  // Group real orders by date
-  const groupedByDate = new Map<string, { dateObj: Date; ordersCount: number; cash: number; nonCash: number; total: number }>();
+  // Ringkasan harian
+  const groupedByDate = new Map<string, { dateKey: string; ordersCount: number; cash: number; nonCash: number; tax: number; total: number }>();
   periodFilteredOrders.forEach(o => {
-    const d = new Date(o.created_at);
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    const existing = groupedByDate.get(key) || { dateObj: d, ordersCount: 0, cash: 0, nonCash: 0, total: 0 };
+    const key = getWitaDateStr(o.created_at);
+    if (!key) return;
+    const existing = groupedByDate.get(key) || { dateKey: key, ordersCount: 0, cash: 0, nonCash: 0, tax: 0, total: 0 };
     existing.ordersCount += 1;
     if (o.payment_method === 'cashier') existing.cash += o.total_amount;
     else existing.nonCash += o.total_amount;
+    const orderTax = o.subtotal > 0 ? Math.max(0, o.total_amount - o.subtotal) : Math.round(o.total_amount / 11);
+    existing.tax += orderTax;
     existing.total += o.total_amount;
     groupedByDate.set(key, existing);
   });
@@ -151,16 +126,37 @@ export default function AdminOwnerDashboard() {
   const dailyReports = sortedDailyEntries.map(([, val], idx) => {
     const prevEntry = sortedDailyEntries[idx + 1]?.[1];
     const change = prevEntry ? calcGrowthPct(val.total, prevEntry.total) : (val.total > 0 ? '+100%' : '0%');
+    const displayDate = new Date(`${val.dateKey}T12:00:00+08:00`).toLocaleDateString('id-ID', {
+      timeZone: 'Asia/Makassar',
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
     return {
-      date: val.dateObj.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }),
+      date: displayDate,
       ordersCount: val.ordersCount,
       cash: val.cash,
       nonCash: val.nonCash,
-      tax: Math.round(val.total * 0.1),
+      tax: val.tax,
       total: val.total,
       change,
     };
   });
+
+  // Rincian pembelian per transaksi untuk Owner
+  const detailPurchaseOrders = periodFilteredOrders
+    .filter(o => {
+      if (filterMethod !== 'all' && o.payment_method !== filterMethod) return false;
+      if (!searchQuery.trim()) return true;
+      const q = searchQuery.toLowerCase().trim();
+      return (
+        o.order_number.toLowerCase().includes(q) ||
+        o.customer_name.toLowerCase().includes(q) ||
+        o.table_number.toLowerCase().includes(q) ||
+        (o.items && o.items.some(i => i.item_name.toLowerCase().includes(q)))
+      );
+    })
+    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
   const handleExportExcel = () => {
     const csvContent = "data:text/csv;charset=utf-8," 
@@ -169,7 +165,7 @@ export default function AdminOwnerDashboard() {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `Laporan_Keuangan_Owner_Aruna_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute("download", `Laporan_Keuangan_Owner_Aruna_${todayWita}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -292,8 +288,10 @@ export default function AdminOwnerDashboard() {
                     Rata-rata omset harian: Rp {avgDailyRevenue.toLocaleString('id-ID')} / hari
                   </p>
                 </div>
-                <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
-                  Tren Naik
+                <span className={`text-xs font-bold px-3 py-1 rounded-full ${
+                  weekGrowth.startsWith('-') ? 'text-rose-700 bg-rose-50' : 'text-emerald-700 bg-emerald-50'
+                }`}>
+                  {weekGrowth.startsWith('-') ? 'Tren Turun' : weekRevenue > 0 ? 'Tren Naik' : 'Belum Ada Data'}
                 </span>
               </div>
 
@@ -438,6 +436,107 @@ export default function AdminOwnerDashboard() {
                       </td>
                     </tr>
                   ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* REKAPAN PEMBELIAN PER TRANSAKSI */}
+          <div className="bg-white rounded-3xl border border-stone-200/90 shadow-2xs p-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-stone-150 pb-4">
+              <div>
+                <h3 className="text-xl font-serif font-bold text-stone-900 tracking-tight">
+                  Rekapan Pembelian Pelanggan
+                </h3>
+                <p className="text-xs text-stone-600 mt-0.5">
+                  Daftar transaksi terkonfirmasi dan selesai lengkap dengan menu yang dipesan
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="relative min-w-[200px]">
+                  <Search className="w-3.5 h-3.5 text-stone-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    placeholder="Cari nama, meja, menu..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full pl-8 pr-3 py-2 rounded-xl border border-stone-300 text-xs text-stone-900 placeholder:text-stone-500 bg-white focus:border-[#1b3728] focus:ring-2 focus:ring-[#1b3728]/20 focus:outline-none"
+                  />
+                </div>
+                <select
+                  value={filterMethod}
+                  onChange={(e) => setFilterMethod(e.target.value as 'all' | 'cashier' | 'qris')}
+                  className="px-3 py-2 rounded-xl border border-stone-300 text-xs font-semibold text-stone-800 bg-white focus:border-[#1b3728] focus:ring-2 focus:ring-[#1b3728]/20 focus:outline-none"
+                >
+                  <option value="all">Semua Metode</option>
+                  <option value="cashier">Tunai Kasir</option>
+                  <option value="qris">QRIS Digital</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto no-scrollbar">
+              <table className="w-full text-left text-xs table-auto">
+                <thead className="bg-[#faf9f6] text-stone-600 uppercase text-[10px] font-bold border-b border-stone-150 tracking-wider">
+                  <tr>
+                    <th className="py-3 px-3">ORDER ID</th>
+                    <th className="py-3 px-3">WAKTU (WITA)</th>
+                    <th className="py-3 px-3">PELANGGAN &amp; MEJA</th>
+                    <th className="py-3 px-3">MENU DIPESAN</th>
+                    <th className="py-3 px-3">METODE</th>
+                    <th className="py-3 px-3">TOTAL</th>
+                    <th className="py-3 px-3 text-right">STATUS</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100 font-medium text-stone-800 text-[11px]">
+                  {detailPurchaseOrders.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="py-10 text-center text-stone-600 text-xs">
+                        Belum ada transaksi pembelian yang cocok untuk filter ini.
+                      </td>
+                    </tr>
+                  ) : detailPurchaseOrders.map((o) => {
+                    const dStr = new Date(o.created_at).toLocaleDateString('id-ID', {
+                      timeZone: 'Asia/Makassar',
+                      day: '2-digit',
+                      month: 'short',
+                    });
+                    const tStr = formatWitaTime(o.created_at);
+                    const menuSummary = (o.items || []).map(i => `${i.quantity}x ${i.item_name}`).join(', ') || (o.order_type === 'reservation' ? 'Reservasi Ruang' : '-');
+                    return (
+                      <tr key={o.id} className="hover:bg-stone-50/70 transition-colors">
+                        <td className="py-3 px-3 font-mono font-bold text-stone-900 whitespace-nowrap">
+                          #{o.order_number}
+                        </td>
+                        <td className="py-3 px-3 whitespace-nowrap text-stone-700">
+                          {dStr} · {tStr} WITA
+                        </td>
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          <span className="font-bold text-stone-900 block">{o.customer_name}</span>
+                          <span className="text-[10px] text-stone-600">{o.table_number} ({o.order_type === 'reservation' ? 'Reservasi' : 'Dine In'})</span>
+                        </td>
+                        <td className="py-3 px-3 max-w-[260px] text-stone-700">
+                          {menuSummary}
+                        </td>
+                        <td className="py-3 px-3 whitespace-nowrap font-bold text-stone-800">
+                          {o.payment_method === 'qris' ? 'QRIS' : 'Tunai'}
+                        </td>
+                        <td className="py-3 px-3 whitespace-nowrap font-mono font-black text-stone-900">
+                          Rp {o.total_amount.toLocaleString('id-ID')}
+                        </td>
+                        <td className="py-3 px-3 text-right whitespace-nowrap">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            o.status === 'completed'
+                              ? 'bg-emerald-50 text-emerald-800'
+                              : 'bg-sky-50 text-sky-800'
+                          }`}>
+                            {o.status === 'completed' ? 'Selesai' : o.status === 'processing' ? 'Diproses' : 'Terkonfirmasi'}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

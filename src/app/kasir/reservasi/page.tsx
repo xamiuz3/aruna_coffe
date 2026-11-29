@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { CafeStore } from '@/lib/store';
 import { Order, OrderStatus } from '@/lib/types';
 import { RealtimeOrders } from '@/lib/realtime';
+import { getWitaDateStr } from '@/lib/time';
 import { ReceiptPrint } from '@/components/ReceiptPrint';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { AdminTopNav } from '@/components/AdminTopNav';
@@ -41,14 +42,12 @@ export default function AdminReservasiPage() {
   const [printingOrder, setPrintingOrder] = useState<Order | null>(null);
   const [detailOrder, setDetailOrder] = useState<Order | null>(null);
 
-  const todayStr = new Date().toISOString().split('T')[0];
-  const tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  const tomorrowStr = tomorrow.toISOString().split('T')[0];
+  const todayStr = getWitaDateStr();
+  const tomorrowStr = getWitaDateStr(undefined, 1);
 
   const loadReservations = useCallback(async () => {
     try {
-      const allOrders = await CafeStore.getOrders();
+      const allOrders = await CafeStore.getOrders(true);
       const resOrders = allOrders.filter(o => o.order_type === 'reservation');
       setOrders(resOrders);
     } catch (e) {
@@ -64,8 +63,13 @@ export default function AdminReservasiPage() {
     const unsubscribe = RealtimeOrders.subscribe((event) => {
       if (event.type === 'NEW_ORDER' && event.order.order_type === 'reservation') {
         setOrders(prev => [event.order, ...prev.filter(o => o.id !== event.order.id)]);
+        if (!event.order.items || event.order.items.length === 0) {
+          loadReservations();
+        }
       } else if (event.type === 'UPDATE_ORDER' && event.order.order_type === 'reservation') {
-        setOrders(prev => prev.map(o => o.id === event.order.id ? event.order : o));
+        setOrders(prev => prev.map(o => o.id === event.order.id ? { ...o, ...event.order, items: event.order.items ?? o.items } : o));
+      } else if (event.type === 'DELETE_ORDER') {
+        setOrders(prev => prev.filter(o => o.id !== event.orderId));
       }
     });
 

@@ -121,6 +121,8 @@ export default function HistoriPembayaranPage() {
     setCurrentSession(session);
     if (session?.shift === 'Shift Malam') {
       setSelectedShift('Shift Malam');
+    } else if (session?.shift === 'Admin Owner') {
+      setSelectedShift('Semua Shift');
     }
 
     const unsubscribeRealtime = RealtimeOrders.subscribe((event) => {
@@ -137,6 +139,7 @@ export default function HistoriPembayaranPage() {
       const s = AdminAuth.getSession();
       setCurrentSession(s);
       if (s?.shift === 'Shift Malam') setSelectedShift('Shift Malam');
+      else if (s?.shift === 'Admin Owner') setSelectedShift('Semua Shift');
       else if (s?.shift === 'Shift Pagi') setSelectedShift('Shift Pagi');
     };
 
@@ -152,43 +155,26 @@ export default function HistoriPembayaranPage() {
     };
   }, []);
 
-  // Helper date calculation
+  // Helper date calculation (Zona Waktu WITA)
   const getFilterDateRange = () => {
-    const now = new Date();
-    const todayStr = now.toISOString().split('T')[0];
+    const todayStr = getWitaDateStr();
 
     if (datePreset === 'all') return null;
-
-    if (datePreset === 'today') {
-      return { start: todayStr, end: todayStr };
-    }
-
+    if (datePreset === 'today') return { start: todayStr, end: todayStr };
     if (datePreset === 'yesterday') {
-      const y = new Date(now);
-      y.setDate(y.getDate() - 1);
-      const yStr = y.toISOString().split('T')[0];
+      const yStr = getWitaDateStr(undefined, -1);
       return { start: yStr, end: yStr };
     }
-
     if (datePreset === 'last7') {
-      const past = new Date(now);
-      past.setDate(past.getDate() - 7);
-      return { start: past.toISOString().split('T')[0], end: todayStr };
+      return { start: getWitaDateStr(undefined, -7), end: todayStr };
     }
-
     if (datePreset === 'last30') {
-      const past = new Date(now);
-      past.setDate(past.getDate() - 30);
-      return { start: past.toISOString().split('T')[0], end: todayStr };
+      return { start: getWitaDateStr(undefined, -30), end: todayStr };
     }
-
     if (datePreset === 'this_month') {
-      const y = now.getFullYear();
-      const m = String(now.getMonth() + 1).padStart(2, '0');
-      const start = `${y}-${m}-01`;
+      const start = `${todayStr.slice(0, 7)}-01`;
       return { start, end: todayStr };
     }
-
     if (datePreset === 'custom' && customStartDate && customEndDate) {
       return { start: customStartDate, end: customEndDate };
     }
@@ -200,10 +186,10 @@ export default function HistoriPembayaranPage() {
   const dateRange = getFilterDateRange();
 
   const filteredOrders = orders.filter(order => {
-    // 1. Date Range
+    // 1. Date Range (WITA)
     if (dateRange) {
-      const orderDate = (order.created_at || '').split('T')[0];
-      if (orderDate < dateRange.start || orderDate > dateRange.end) {
+      const orderDate = getWitaDateStr(order.created_at);
+      if (!orderDate || orderDate < dateRange.start || orderDate > dateRange.end) {
         return false;
       }
     }
@@ -996,9 +982,9 @@ export default function HistoriPembayaranPage() {
                         <tbody className="divide-y divide-stone-100">
                           {logOrders.map((o) => {
                             const dt = new Date(o.created_at);
-                            const dateStr = dt.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
-                            const timeStr = dt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-                            const orderShift = o.shift || (dt.getHours() >= 8 && dt.getHours() < 17 ? 'Shift Pagi' : 'Shift Malam');
+                            const dateStr = dt.toLocaleDateString('id-ID', { timeZone: 'Asia/Makassar', day: '2-digit', month: 'short', year: 'numeric' });
+                            const timeStr = formatWitaTime(o.created_at);
+                            const orderShift = o.shift || getWitaShift(o.created_at);
                             return (
                               <tr key={o.id} className="hover:bg-stone-50/80 transition-colors">
                                 <td className="py-3 px-3 align-top">
@@ -1009,7 +995,7 @@ export default function HistoriPembayaranPage() {
                                 </td>
                                 <td className="py-3 px-3 align-top whitespace-nowrap">
                                   <span className="font-bold text-stone-800 block">{dateStr}</span>
-                                  <span className="text-[11px] font-mono text-stone-500">{timeStr} WIB</span>
+                                  <span className="text-[11px] font-mono text-stone-500">{timeStr} WITA</span>
                                 </td>
                                 <td className="py-3 px-3 align-top whitespace-nowrap">
                                   <span className="px-2 py-0.5 rounded-md bg-stone-100 text-stone-800 font-bold text-[11px]">

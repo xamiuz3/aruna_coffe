@@ -62,9 +62,15 @@ export async function POST(req: NextRequest) {
       currentOrders.unshift(newOrder);
     }
 
-    // Jika Supabase aktif, coba insert/upsert di Supabase juga
+    // Jika Supabase aktif, sinkronkan order secara idempoten (hindari duplikasi item)
     if (isSupabaseConfigured && supabase) {
       try {
+        const { data: existingOrder } = await supabase
+          .from('orders')
+          .select('id')
+          .eq('id', newOrder.id)
+          .maybeSingle();
+
         await supabase.from('orders').upsert({
           id: newOrder.id,
           order_number: newOrder.order_number,
@@ -72,30 +78,29 @@ export async function POST(req: NextRequest) {
           customer_name: newOrder.customer_name,
           customer_phone: newOrder.customer_phone,
           order_type: newOrder.order_type,
-          reservation_date: newOrder.reservation_date,
+          reservation_date: newOrder.reservation_date || null,
           guest_count: newOrder.guest_count,
           status: newOrder.status,
-          shift: newOrder.shift,
           payment_method: newOrder.payment_method,
           payment_proof_url: newOrder.payment_proof_url,
           subtotal: newOrder.subtotal,
           total_amount: newOrder.total_amount,
           notes: newOrder.notes,
           majoo_recorded: newOrder.majoo_recorded || false,
-        });
+        }, { onConflict: 'id' });
 
-        if (newOrder.items && newOrder.items.length > 0) {
+        if (!existingOrder && newOrder.items && newOrder.items.length > 0) {
           const itemsToInsert = newOrder.items.map(i => ({
-            id: i.id,
             order_id: newOrder.id,
             menu_item_id: i.menu_item_id,
             item_name: i.item_name,
             price: i.price,
             quantity: i.quantity,
             subtotal: i.subtotal,
+            selected_variants: i.selected_variants || [],
             notes: i.notes,
           }));
-          await supabase.from('order_items').upsert(itemsToInsert);
+          await supabase.from('order_items').insert(itemsToInsert);
         }
       } catch (sbErr) {
         console.warn('Supabase server relay sync error:', sbErr);
@@ -120,6 +125,21 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'ID pesanan wajib disertakan' }, { status: 400 });
     }
 
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const updatePayload: Record<string, unknown> = { updated_at: new Date().toISOString() };
+        if (status !== undefined) updatePayload.status = status;
+        if (majoo_recorded !== undefined) updatePayload.majoo_recorded = majoo_recorded;
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+        await supabase
+          .from('orders')
+          .update(updatePayload)
+          .eq(isUuid ? 'id' : 'order_number', id);
+      } catch (sbErr) {
+        console.warn('Supabase patch relay error:', sbErr);
+      }
+    }
+
     const currentOrders = getServerOrders();
     const index = currentOrders.findIndex(o => o.id === id);
     if (index >= 0) {
@@ -129,7 +149,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ success: true, order: currentOrders[index] });
     }
 
-    return NextResponse.json({ success: false, error: 'Pesanan tidak ditemukan' }, { status: 404 });
+    return NextResponse.json({ success: true, updatedId: id });
   } catch (err) {
     console.error('Error updating order on server relay:', err);
     return NextResponse.json({ success: false, error: 'Gagal memperbarui status di server' }, { status: 500 });

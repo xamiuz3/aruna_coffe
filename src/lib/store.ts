@@ -54,6 +54,18 @@ let memoryCacheRecipes: { data: RecipeItem[]; timestamp: number } | null = null;
 let memoryCacheMutations: { data: StockMutation[]; timestamp: number } | null = null;
 
 const CACHE_TTL_MS = 60 * 1000; // 60 detik cache di memori
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function generateUuid(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
 
 function getStorage<T>(key: string, fallback: T): T {
   if (typeof window === 'undefined') return fallback;
@@ -513,14 +525,31 @@ export const CafeStore = {
   },
 
   async addRawMaterial(material: Omit<RawMaterial, 'id'>): Promise<RawMaterial> {
-    const id = `rm-${Date.now()}`;
+    const id = generateUuid();
     const created: RawMaterial = { id, ...material, updated_at: new Date().toISOString() };
     memoryCacheRaw = null;
     memoryCacheMutations = null;
 
     if (isSupabaseConfigured && supabase) {
       try {
-        await supabase.from('raw_materials').insert(created);
+        const { data } = await supabase
+          .from('raw_materials')
+          .insert({
+            id: created.id,
+            name: created.name,
+            unit: created.unit,
+            current_stock: created.current_stock,
+            minimum_stock: created.minimum_stock,
+          })
+          .select()
+          .single();
+        if (data?.id) created.id = data.id;
+        await supabase.from('stock_mutations').insert({
+          raw_material_id: created.id,
+          change_amount: material.current_stock,
+          mutation_type: 'restock',
+          notes: `Pendaftaran bahan baku baru (${material.name})`,
+        });
       } catch (err) {
         console.warn('Supabase insert raw material error:', err);
       }
@@ -530,11 +559,10 @@ export const CafeStore = {
     const updated = [created, ...materials];
     setStorage(STORAGE_KEY_RAW, updated);
 
-    // Catat log mutasi stok awal
     const currentMutations = getStorage<StockMutation[]>(STORAGE_KEY_MUTATIONS, []);
     const newMut: StockMutation = {
-      id: `mut-${Date.now()}`,
-      raw_material_id: id,
+      id: generateUuid(),
+      raw_material_id: created.id,
       change_amount: material.current_stock,
       mutation_type: 'restock',
       notes: `Pendaftaran bahan baku baru (${material.name})`,
@@ -583,7 +611,7 @@ export const CafeStore = {
     item: Omit<MenuItem, 'id'>,
     recipeInputs: { raw_material_id: string; quantity_required: number }[]
   ): Promise<MenuItem> {
-    const menuId = `menu-${Date.now()}`;
+    const menuId = generateUuid();
     const newMenuItem: MenuItem = {
       id: menuId,
       ...item,
@@ -591,7 +619,24 @@ export const CafeStore = {
 
     if (isSupabaseConfigured && supabase) {
       try {
-        await supabase.from('menu_items').insert(newMenuItem);
+        await supabase.from('menu_items').insert({
+          id: menuId,
+          category_id: item.category_id,
+          name: item.name,
+          description: item.description,
+          price: item.price,
+          image_url: item.image_url,
+          is_available: item.is_available,
+        });
+        if (item.variants && item.variants.length > 0) {
+          const variantRows = item.variants.map(v => ({
+            menu_item_id: menuId,
+            group_name: v.group_name,
+            is_required: v.is_required,
+            options: v.options,
+          }));
+          await supabase.from('menu_variants').insert(variantRows);
+        }
       } catch (err) {
         console.warn('Supabase insert menu error:', err);
       }
@@ -601,9 +646,8 @@ export const CafeStore = {
     const currentMenuItems = getStorage<MenuItem[]>(STORAGE_KEY_MENU, INITIAL_MENU_ITEMS);
     setStorage(STORAGE_KEY_MENU, [newMenuItem, ...currentMenuItems]);
 
-    // Simpan resep BOM (wajib minimal 1 bahan)
-    const newRecipes: RecipeItem[] = recipeInputs.map((r, i) => ({
-      id: `rec-${Date.now()}-${i}`,
+    const newRecipes: RecipeItem[] = recipeInputs.map(r => ({
+      id: generateUuid(),
       menu_item_id: menuId,
       raw_material_id: r.raw_material_id,
       quantity_required: r.quantity_required,
@@ -628,7 +672,17 @@ export const CafeStore = {
   async updateMenuItem(updatedItem: MenuItem): Promise<boolean> {
     if (isSupabaseConfigured && supabase) {
       try {
-        await supabase.from('menu_items').update(updatedItem).eq('id', updatedItem.id);
+        await supabase
+          .from('menu_items')
+          .update({
+            category_id: updatedItem.category_id,
+            name: updatedItem.name,
+            description: updatedItem.description,
+            price: updatedItem.price,
+            image_url: updatedItem.image_url,
+            is_available: updatedItem.is_available,
+          })
+          .eq('id', updatedItem.id);
       } catch (err) {
         console.warn('Supabase update menu error:', err);
       }
@@ -670,8 +724,8 @@ export const CafeStore = {
     const currentRecipes = getStorage<RecipeItem[]>(STORAGE_KEY_RECIPES, INITIAL_RECIPES);
     const filtered = currentRecipes.filter(r => r.menu_item_id !== menuItemId);
 
-    const newRecipes: RecipeItem[] = recipeInputs.map((r, i) => ({
-      id: `rec-${Date.now()}-${i}`,
+    const newRecipes: RecipeItem[] = recipeInputs.map(r => ({
+      id: generateUuid(),
       menu_item_id: menuItemId,
       raw_material_id: r.raw_material_id,
       quantity_required: r.quantity_required,
@@ -801,8 +855,23 @@ export const CafeStore = {
 
   async deleteOrder(orderId: string): Promise<boolean> {
     const orders = getStorage<Order[]>(STORAGE_KEY_ORDERS, []);
-    const targetOrder = orders.find(o => o.id === orderId);
-    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId);
+    let targetOrder = orders.find(o => o.id === orderId) || null;
+    const isUuid = UUID_REGEX.test(orderId);
+
+    if (!targetOrder && isSupabaseConfigured && supabase && isUuid) {
+      try {
+        const { data } = await supabase
+          .from('orders')
+          .select('*, items:order_items(*)')
+          .eq('id', orderId)
+          .maybeSingle();
+        if (data) targetOrder = data as Order;
+      } catch {}
+    }
+
+    if (targetOrder && targetOrder.status !== 'completed' && targetOrder.status !== 'cancelled') {
+      await this.restoreStockForOrder(targetOrder, 'Pengembalian stok pesanan dihapus');
+    }
 
     if (isSupabaseConfigured && supabase) {
       try {
@@ -830,6 +899,200 @@ export const CafeStore = {
     return true;
   },
 
+  async isOrderStockDeducted(orderId: string): Promise<boolean> {
+    if (isSupabaseConfigured && supabase && UUID_REGEX.test(orderId)) {
+      try {
+        const { data, error } = await supabase
+          .from('stock_mutations')
+          .select('change_amount, mutation_type')
+          .eq('order_id', orderId);
+        if (!error && data && data.length > 0) {
+          const net = data
+            .filter(m => m.mutation_type === 'order_deduction' || m.mutation_type === 'manual_adjustment')
+            .reduce((sum, m) => sum + Number(m.change_amount || 0), 0);
+          return net < 0;
+        }
+      } catch {}
+    }
+
+    const localMuts = getStorage<StockMutation[]>(STORAGE_KEY_MUTATIONS, []);
+    const netLocal = localMuts
+      .filter(m => m.order_id === orderId && (m.mutation_type === 'order_deduction' || m.mutation_type === 'manual_adjustment'))
+      .reduce((sum, m) => sum + Number(m.change_amount || 0), 0);
+    return netLocal < 0;
+  },
+
+  async deductStockForOrder(order: Order): Promise<boolean> {
+    if (!order.items || order.items.length === 0) return false;
+    if (await this.isOrderStockDeducted(order.id)) return false;
+
+    const materials = await this.getRawMaterials(true);
+    const recipes = await this.getRecipes(true);
+    const currentMutations = getStorage<StockMutation[]>(STORAGE_KEY_MUTATIONS, []);
+    const newMutations: StockMutation[] = [];
+    const totalDeductByMat = new Map<string, number>();
+    const supabaseMutationRows: {
+      raw_material_id: string;
+      order_id?: string;
+      change_amount: number;
+      mutation_type: 'order_deduction';
+      notes: string;
+    }[] = [];
+
+    for (const item of order.items) {
+      const itemRecipes = recipes.filter(r => r.menu_item_id === item.menu_item_id);
+      for (const recipe of itemRecipes) {
+        const mat = materials.find(m => m.id === recipe.raw_material_id);
+        if (!mat) continue;
+        const deductAmount = Number(recipe.quantity_required) * Number(item.quantity);
+        if (deductAmount <= 0) continue;
+
+        totalDeductByMat.set(mat.id, (totalDeductByMat.get(mat.id) || 0) + deductAmount);
+        const noteText = `Pemotongan otomatis order #${order.order_number} (${item.item_name} x${item.quantity})`;
+        const mutPayload = {
+          raw_material_id: mat.id,
+          ...(UUID_REGEX.test(order.id) ? { order_id: order.id } : {}),
+          change_amount: -deductAmount,
+          mutation_type: 'order_deduction' as const,
+          notes: noteText,
+        };
+        supabaseMutationRows.push(mutPayload);
+        newMutations.push({
+          id: generateUuid(),
+          ...mutPayload,
+          order_id: order.id,
+          created_at: new Date().toISOString(),
+          raw_material: mat,
+        });
+      }
+    }
+
+    if (totalDeductByMat.size === 0) return false;
+
+    for (const [matId, totalDeduct] of totalDeductByMat.entries()) {
+      const matIndex = materials.findIndex(m => m.id === matId);
+      if (matIndex === -1) continue;
+      const nextStock = Math.max(0, Number(materials[matIndex].current_stock) - totalDeduct);
+      materials[matIndex] = { ...materials[matIndex], current_stock: nextStock, updated_at: new Date().toISOString() };
+
+      if (isSupabaseConfigured && supabase && UUID_REGEX.test(matId)) {
+        try {
+          await supabase
+            .from('raw_materials')
+            .update({ current_stock: nextStock, updated_at: new Date().toISOString() })
+            .eq('id', matId);
+        } catch (err) {
+          console.warn('Supabase deduct raw_materials error:', err);
+        }
+      }
+    }
+
+    if (isSupabaseConfigured && supabase && supabaseMutationRows.length > 0) {
+      try {
+        await supabase.from('stock_mutations').insert(supabaseMutationRows);
+      } catch (err) {
+        console.warn('Supabase insert stock_mutations error:', err);
+      }
+    }
+
+    memoryCacheRaw = null;
+    memoryCacheMutations = null;
+    setStorage(STORAGE_KEY_RAW, materials);
+    setStorage(STORAGE_KEY_MUTATIONS, [...newMutations, ...currentMutations]);
+    return true;
+  },
+
+  async restoreStockForOrder(order: Order, reasonPrefix = 'Pengembalian stok pesanan dibatalkan'): Promise<boolean> {
+    const netByMat = new Map<string, number>();
+
+    if (isSupabaseConfigured && supabase && UUID_REGEX.test(order.id)) {
+      try {
+        const { data, error } = await supabase
+          .from('stock_mutations')
+          .select('raw_material_id, change_amount, mutation_type')
+          .eq('order_id', order.id);
+        if (!error && data) {
+          for (const row of data) {
+            if (row.mutation_type === 'order_deduction' || row.mutation_type === 'manual_adjustment') {
+              netByMat.set(row.raw_material_id, (netByMat.get(row.raw_material_id) || 0) + Number(row.change_amount || 0));
+            }
+          }
+        }
+      } catch {}
+    }
+
+    const currentMutations = getStorage<StockMutation[]>(STORAGE_KEY_MUTATIONS, []);
+    if (netByMat.size === 0) {
+      for (const m of currentMutations) {
+        if (m.order_id === order.id && (m.mutation_type === 'order_deduction' || m.mutation_type === 'manual_adjustment')) {
+          netByMat.set(m.raw_material_id, (netByMat.get(m.raw_material_id) || 0) + Number(m.change_amount || 0));
+        }
+      }
+    }
+
+    const restoreEntries = Array.from(netByMat.entries()).filter(([, net]) => net < 0);
+    if (restoreEntries.length === 0) return false;
+
+    const materials = await this.getRawMaterials(true);
+    const newMutations: StockMutation[] = [];
+    const sbRows: {
+      raw_material_id: string;
+      order_id?: string;
+      change_amount: number;
+      mutation_type: 'manual_adjustment';
+      notes: string;
+    }[] = [];
+
+    for (const [matId, net] of restoreEntries) {
+      const restoreAmt = Math.abs(net);
+      const matIndex = materials.findIndex(m => m.id === matId);
+      if (matIndex === -1) continue;
+      const nextStock = Number(materials[matIndex].current_stock) + restoreAmt;
+      materials[matIndex] = { ...materials[matIndex], current_stock: nextStock, updated_at: new Date().toISOString() };
+
+      if (isSupabaseConfigured && supabase && UUID_REGEX.test(matId)) {
+        try {
+          await supabase
+            .from('raw_materials')
+            .update({ current_stock: nextStock, updated_at: new Date().toISOString() })
+            .eq('id', matId);
+        } catch (err) {
+          console.warn('Supabase restore raw_materials error:', err);
+        }
+      }
+
+      const rowPayload = {
+        raw_material_id: matId,
+        ...(UUID_REGEX.test(order.id) ? { order_id: order.id } : {}),
+        change_amount: restoreAmt,
+        mutation_type: 'manual_adjustment' as const,
+        notes: `${reasonPrefix} #${order.order_number}`,
+      };
+      sbRows.push(rowPayload);
+      newMutations.push({
+        id: generateUuid(),
+        ...rowPayload,
+        order_id: order.id,
+        created_at: new Date().toISOString(),
+        raw_material: materials[matIndex],
+      });
+    }
+
+    if (isSupabaseConfigured && supabase && sbRows.length > 0) {
+      try {
+        await supabase.from('stock_mutations').insert(sbRows);
+      } catch (err) {
+        console.warn('Supabase insert restore mutations error:', err);
+      }
+    }
+
+    memoryCacheRaw = null;
+    memoryCacheMutations = null;
+    setStorage(STORAGE_KEY_RAW, materials);
+    setStorage(STORAGE_KEY_MUTATIONS, [...newMutations, ...currentMutations]);
+    return true;
+  },
+
   async createOrder(params: {
     table_number: string;
     customer_name: string;
@@ -845,9 +1108,10 @@ export const CafeStore = {
     shift?: 'Shift Pagi' | 'Shift Malam';
   }): Promise<Order> {
     const orderNumber = `ORD-${getWitaDateStr().replace(/-/g, '')}-${Math.floor(100 + Math.random() * 900)}`;
-    const subtotal = params.cart.reduce((acc, item) => acc + item.subtotal, 0);
-    const tax = Math.round(subtotal * 0.1);
-    const totalAmount = Math.ceil((subtotal + tax) / 1000) * 1000;
+    const isDpOnlyReservation = params.order_type === 'reservation' && params.cart.length === 0 && params.payment_method === 'qris';
+    const subtotal = isDpOnlyReservation ? 100000 : params.cart.reduce((acc, item) => acc + item.subtotal, 0);
+    const tax = isDpOnlyReservation ? 0 : Math.round(subtotal * 0.1);
+    const totalAmount = isDpOnlyReservation ? 100000 : Math.ceil((subtotal + tax) / 1000) * 1000;
 
     const initialStatus: OrderStatus = params.payment_method === 'qris'
       ? 'pending_payment'
@@ -857,7 +1121,7 @@ export const CafeStore = {
     const orderShift = params.shift || calculatedShift;
 
     const newOrder: Order = {
-      id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `ord-${Date.now()}`,
+      id: generateUuid(),
       order_number: orderNumber,
       table_number: params.table_number,
       customer_name: params.customer_name,
@@ -872,12 +1136,13 @@ export const CafeStore = {
       payment_proof_url: params.payment_proof_url || '',
       subtotal,
       total_amount: totalAmount,
+      ...(isDpOnlyReservation ? { down_payment: 100000 } : {}),
       notes: params.notes || '',
       majoo_recorded: false,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
       items: params.cart.map(item => ({
-        id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `item-${Date.now()}-${Math.random()}`,
+        id: generateUuid(),
         order_id: '',
         menu_item_id: item.menu_item.id,
         item_name: item.menu_item.name,
@@ -898,7 +1163,7 @@ export const CafeStore = {
           customer_name: newOrder.customer_name,
           customer_phone: newOrder.customer_phone,
           order_type: newOrder.order_type,
-          reservation_date: newOrder.reservation_date,
+          reservation_date: newOrder.reservation_date || null,
           guest_count: newOrder.guest_count,
           status: newOrder.status,
           payment_method: newOrder.payment_method,
@@ -913,7 +1178,8 @@ export const CafeStore = {
 
       if (!orderErr && orderData) {
         newOrder.id = orderData.id;
-        const itemsToInsert = (newOrder.items || []).map(i => ({
+        newOrder.items = (newOrder.items || []).map(i => ({ ...i, order_id: orderData.id }));
+        const itemsToInsert = newOrder.items.map(i => ({
           order_id: orderData.id,
           menu_item_id: i.menu_item_id,
           item_name: i.item_name,
@@ -923,16 +1189,20 @@ export const CafeStore = {
           selected_variants: i.selected_variants,
           notes: i.notes,
         }));
-        await supabase.from('order_items').insert(itemsToInsert);
+        if (itemsToInsert.length > 0) {
+          await supabase.from('order_items').insert(itemsToInsert);
+        }
       }
     }
+
+    // Potong stok bahan baku langsung saat menu dibeli (idempoten, aman dari double deduct saat completed)
+    await this.deductStockForOrder(newOrder);
 
     const currentOrders = getStorage<Order[]>(STORAGE_KEY_ORDERS, isSupabaseConfigured ? [] : INITIAL_ORDERS);
     const updatedOrders = [newOrder, ...currentOrders];
     setStorage(STORAGE_KEY_ORDERS, updatedOrders);
     memoryCacheOrders = { data: updatedOrders, timestamp: Date.now() };
 
-    // Broadcast secara real-time ke semua tab & server relay
     RealtimeOrders.broadcastNewOrder(newOrder);
 
     if (params.order_type === 'dine_in' && params.table_number) {
@@ -952,25 +1222,23 @@ export const CafeStore = {
 
     if (isSupabaseConfigured && supabase) {
       try {
-        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId);
-        if (isUuid) {
-          await supabase
-            .from('orders')
-            .update({ status: newStatus, updated_at: new Date().toISOString() })
-            .eq('id', orderId);
-        } else {
-          await supabase
-            .from('orders')
-            .update({ status: newStatus, updated_at: new Date().toISOString() })
-            .eq('order_number', orderId);
-        }
+        const isUuid = UUID_REGEX.test(orderId);
+        await supabase
+          .from('orders')
+          .update({ status: newStatus, updated_at: new Date().toISOString() })
+          .eq(isUuid ? 'id' : 'order_number', orderId);
       } catch (err) {
         console.warn('Supabase updateOrderStatus error:', err);
       }
     }
 
-    const orders = getStorage<Order[]>(STORAGE_KEY_ORDERS, isSupabaseConfigured ? [] : INITIAL_ORDERS);
-    let targetOrder: Order | null = null;
+    let orders = getStorage<Order[]>(STORAGE_KEY_ORDERS, isSupabaseConfigured ? [] : INITIAL_ORDERS);
+    let targetOrder = orders.find(o => o.id === orderId) || null;
+    if (!targetOrder) {
+      orders = await this.getOrders(true);
+      targetOrder = orders.find(o => o.id === orderId) || null;
+    }
+
     const updated = orders.map(o => {
       if (o.id === orderId) {
         targetOrder = { ...o, status: newStatus, updated_at: new Date().toISOString() };
@@ -982,62 +1250,53 @@ export const CafeStore = {
     memoryCacheOrders = { data: updated, timestamp: Date.now() };
 
     if (targetOrder) {
-      RealtimeOrders.broadcastOrderUpdate(targetOrder);
-      if (newStatus === 'cancelled' && (targetOrder as Order).table_number && (targetOrder as Order).order_type === 'dine_in') {
-        await this.updateTableStatus((targetOrder as Order).table_number, 'available');
+      if (newStatus === 'cancelled') {
+        await this.restoreStockForOrder(targetOrder);
+        if (targetOrder.table_number && targetOrder.order_type === 'dine_in') {
+          await this.updateTableStatus(targetOrder.table_number, 'available');
+        }
+      } else if (newStatus === 'confirmed' || newStatus === 'processing') {
+        await this.deductStockForOrder(targetOrder);
       }
+      RealtimeOrders.broadcastOrderUpdate(targetOrder);
     }
     return true;
   },
 
   async completeOrderAndDeductStock(orderId: string): Promise<boolean> {
+    const alreadyDeducted = await this.isOrderStockDeducted(orderId);
+
     if (isSupabaseConfigured && supabase) {
       try {
-        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId);
-        if (isUuid) {
+        const isUuid = UUID_REGEX.test(orderId);
+        if (isUuid && !alreadyDeducted) {
           const { data, error } = await supabase.rpc('complete_and_deduct_stock', { p_order_id: orderId });
           if (error || !data?.success) {
             await supabase.from('orders').update({ status: 'completed', updated_at: new Date().toISOString() }).eq('id', orderId);
           }
         } else {
-          await supabase.from('orders').update({ status: 'completed', updated_at: new Date().toISOString() }).eq('order_number', orderId);
+          await supabase
+            .from('orders')
+            .update({ status: 'completed', updated_at: new Date().toISOString() })
+            .eq(isUuid ? 'id' : 'order_number', orderId);
         }
       } catch (err) {
         console.warn('Supabase completeOrder error:', err);
       }
     }
 
-    const orders = getStorage<Order[]>(STORAGE_KEY_ORDERS, isSupabaseConfigured ? [] : INITIAL_ORDERS);
-    const orderIndex = orders.findIndex(o => o.id === orderId);
+    let orders = getStorage<Order[]>(STORAGE_KEY_ORDERS, isSupabaseConfigured ? [] : INITIAL_ORDERS);
+    let orderIndex = orders.findIndex(o => o.id === orderId);
+    if (orderIndex === -1) {
+      orders = await this.getOrders(true);
+      orderIndex = orders.findIndex(o => o.id === orderId);
+    }
     if (orderIndex === -1) return false;
 
     const order = orders[orderIndex];
 
-    const materials = getStorage<RawMaterial[]>(STORAGE_KEY_RAW, INITIAL_RAW_MATERIALS);
-    const recipes = getStorage<RecipeItem[]>(STORAGE_KEY_RECIPES, INITIAL_RECIPES);
-    const currentMutations = getStorage<StockMutation[]>(STORAGE_KEY_MUTATIONS, []);
-    const newMutations: StockMutation[] = [];
-
-    for (const item of order.items || []) {
-      const itemRecipes = recipes.filter(r => r.menu_item_id === item.menu_item_id);
-      for (const recipe of itemRecipes) {
-        const matIndex = materials.findIndex(m => m.id === recipe.raw_material_id);
-        if (matIndex !== -1) {
-          const deductAmount = recipe.quantity_required * item.quantity;
-          materials[matIndex].current_stock = Math.max(0, materials[matIndex].current_stock - deductAmount);
-
-          newMutations.push({
-            id: `mut-${Date.now()}-${Math.random()}`,
-            raw_material_id: materials[matIndex].id,
-            order_id: order.id,
-            change_amount: -deductAmount,
-            mutation_type: 'order_deduction',
-            notes: `Auto potong order #${order.order_number} (${item.item_name} x${item.quantity})`,
-            created_at: new Date().toISOString(),
-            raw_material: materials[matIndex],
-          });
-        }
-      }
+    if (!alreadyDeducted && !(isSupabaseConfigured && supabase && UUID_REGEX.test(orderId))) {
+      await this.deductStockForOrder(order);
     }
 
     const completedOrder: Order = {
@@ -1047,12 +1306,10 @@ export const CafeStore = {
     };
     orders[orderIndex] = completedOrder;
 
-    setStorage(STORAGE_KEY_RAW, materials);
     setStorage(STORAGE_KEY_ORDERS, orders);
     memoryCacheOrders = { data: orders, timestamp: Date.now() };
     memoryCacheRaw = null;
     memoryCacheMutations = null;
-    setStorage(STORAGE_KEY_MUTATIONS, [...newMutations, ...currentMutations]);
 
     RealtimeOrders.broadcastOrderUpdate(completedOrder);
 
@@ -1073,18 +1330,11 @@ export const CafeStore = {
   async toggleMajooRecorded(orderId: string, value: boolean): Promise<boolean> {
     if (isSupabaseConfigured && supabase) {
       try {
-        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId);
-        if (isUuid) {
-          await supabase
-            .from('orders')
-            .update({ majoo_recorded: value, updated_at: new Date().toISOString() })
-            .eq('id', orderId);
-        } else {
-          await supabase
-            .from('orders')
-            .update({ majoo_recorded: value, updated_at: new Date().toISOString() })
-            .eq('order_number', orderId);
-        }
+        const isUuid = UUID_REGEX.test(orderId);
+        await supabase
+          .from('orders')
+          .update({ majoo_recorded: value, updated_at: new Date().toISOString() })
+          .eq(isUuid ? 'id' : 'order_number', orderId);
       } catch (err) {
         console.warn('Supabase toggleMajooRecorded error:', err);
       }
@@ -1099,22 +1349,44 @@ export const CafeStore = {
 
   // 7. RESTOCK
   async adjustMaterialStock(materialId: string, addAmount: number, reason: string): Promise<boolean> {
-    const materials = getStorage<RawMaterial[]>(STORAGE_KEY_RAW, INITIAL_RAW_MATERIALS);
+    const materials = await this.getRawMaterials(true);
     const matIndex = materials.findIndex(m => m.id === materialId);
     if (matIndex === -1) return false;
 
-    materials[matIndex].current_stock = Math.max(0, materials[matIndex].current_stock + addAmount);
-    setStorage(STORAGE_KEY_RAW, materials);
+    const nextStock = Math.max(0, Number(materials[matIndex].current_stock) + addAmount);
+    materials[matIndex] = { ...materials[matIndex], current_stock: nextStock, updated_at: new Date().toISOString() };
+
+    const mutType = addAmount > 0 ? 'restock' : 'manual_adjustment';
+    const mutNotes = reason || (addAmount > 0 ? 'Restock bahan baku' : 'Penyesuaian manual');
+
+    if (isSupabaseConfigured && supabase && UUID_REGEX.test(materialId)) {
+      try {
+        await supabase
+          .from('raw_materials')
+          .update({ current_stock: nextStock, updated_at: new Date().toISOString() })
+          .eq('id', materialId);
+        await supabase.from('stock_mutations').insert({
+          raw_material_id: materialId,
+          change_amount: addAmount,
+          mutation_type: mutType,
+          notes: mutNotes,
+        });
+      } catch (err) {
+        console.warn('Supabase adjustMaterialStock error:', err);
+      }
+    }
+
     memoryCacheRaw = null;
     memoryCacheMutations = null;
+    setStorage(STORAGE_KEY_RAW, materials);
 
     const currentMutations = getStorage<StockMutation[]>(STORAGE_KEY_MUTATIONS, []);
     const newMut: StockMutation = {
-      id: `mut-${Date.now()}`,
+      id: generateUuid(),
       raw_material_id: materialId,
       change_amount: addAmount,
-      mutation_type: addAmount > 0 ? 'restock' : 'manual_adjustment',
-      notes: reason || (addAmount > 0 ? 'Restock bahan baku' : 'Penyesuaian manual'),
+      mutation_type: mutType,
+      notes: mutNotes,
       created_at: new Date().toISOString(),
       raw_material: materials[matIndex],
     };

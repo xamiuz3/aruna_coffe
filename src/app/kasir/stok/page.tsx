@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { CafeStore } from '@/lib/store';
+import { RealtimeOrders } from '@/lib/realtime';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { AdminTopNav } from '@/components/AdminTopNav';
 import { RawMaterial, RecipeItem, StockMutation, MenuItem, MenuCategory, MenuVariant } from '@/lib/types';
@@ -317,16 +318,14 @@ export default function StokManagementPage() {
     return [...vars, ...existingOtherVariants];
   };
 
-  const loadData = async () => {
-    // 1. Prioritas utama: Bahan baku & Resep
+  const loadData = async (forceRefresh = true) => {
     const [mats, recs] = await Promise.all([
-      CafeStore.getRawMaterials(),
-      CafeStore.getRecipes(),
+      CafeStore.getRawMaterials(forceRefresh),
+      CafeStore.getRecipes(forceRefresh),
     ]);
     setMaterials(mats);
     setRecipes(recs);
 
-    // Default first material id for new menu recipe line
     if (mats.length > 0) {
       setNewMenuRecipes(prev => {
         if (prev.length === 1 && !prev[0].raw_material_id) {
@@ -336,11 +335,10 @@ export default function StokManagementPage() {
       });
     }
 
-    // 2. Load background items, mutasi & kategori secara non-blocking
     const [items, muts, cats] = await Promise.all([
-      CafeStore.getMenuItems(),
-      CafeStore.getStockMutations(),
-      CafeStore.getCategories(),
+      CafeStore.getMenuItems(forceRefresh),
+      CafeStore.getStockMutations(forceRefresh),
+      CafeStore.getCategories(forceRefresh),
     ]);
     setMenuItems(items);
     setMutations(muts);
@@ -348,10 +346,20 @@ export default function StokManagementPage() {
   };
 
   useEffect(() => {
-    loadData();
-    const handleUpdate = () => loadData();
+    loadData(true);
+    const handleUpdate = () => loadData(true);
+    const unsubscribeRealtime = RealtimeOrders.subscribe((event) => {
+      if (event.type === 'NEW_ORDER' || event.type === 'UPDATE_ORDER' || event.type === 'DELETE_ORDER') {
+        loadData(true);
+      }
+    });
+    const pollInterval = setInterval(() => loadData(true), 4000);
     window.addEventListener('arjuna_store_updated', handleUpdate);
-    return () => window.removeEventListener('arjuna_store_updated', handleUpdate);
+    return () => {
+      clearInterval(pollInterval);
+      unsubscribeRealtime();
+      window.removeEventListener('arjuna_store_updated', handleUpdate);
+    };
   }, []);
 
   const showFeedback = (msg: string) => {
@@ -625,7 +633,7 @@ export default function StokManagementPage() {
               </button>
 
               <button
-                onClick={loadData}
+                onClick={() => loadData(true)}
                 className="p-2 rounded-xl bg-white hover:bg-stone-50 border border-stone-200 text-stone-700 text-xs font-bold flex items-center shadow-xs cursor-pointer"
                 title="Refresh Data"
               >
@@ -682,7 +690,7 @@ export default function StokManagementPage() {
               <div className="p-4 sm:p-5 border-b border-stone-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h3 className="font-bold text-sm text-stone-900">Inventaris Bahan Baku Kafe</h3>
-                  <p className="text-xs text-stone-500">Stok berkurang otomatis saat kasir klik &apos;Selesaikan & Potong Stok&apos;</p>
+                  <p className="text-xs text-stone-500">Stok berkurang otomatis saat menu dibeli dan dipulihkan jika pesanan dibatalkan</p>
                 </div>
 
                 <button

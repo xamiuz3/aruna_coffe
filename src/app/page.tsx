@@ -1253,11 +1253,40 @@ function ArunaPochaStyleContent() {
                   </div>
 
                   {resDpMethod === 'qris' && (
-                    <div className="p-3.5 rounded-xl bg-stone-50 border border-stone-200 space-y-2.5">
+                    <div className="p-3.5 rounded-xl bg-stone-50 border border-stone-200 space-y-3">
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-stone-800">Upload Bukti Transfer DP *</span>
                         <span className="font-mono font-bold text-[#1b3728]">Rp 100.000</span>
                       </div>
+
+                      {paymentSettings && (
+                        <div className="bg-white rounded-xl border border-stone-200 p-3 flex flex-col sm:flex-row items-center gap-3 text-left">
+                          <div className="w-24 h-24 rounded-lg border border-stone-200 p-1 bg-white shrink-0 flex items-center justify-center">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={qrisDataUrl || paymentSettings.qris_image_url || '/qris-default.png'}
+                              alt="QRIS DP Reservasi Aruna"
+                              className="w-full h-full object-contain"
+                            />
+                          </div>
+                          <div className="flex-1 space-y-1 text-[11px] min-w-0">
+                            <p className="font-bold text-stone-900">{paymentSettings.qris_merchant_name}</p>
+                            <p className="font-mono text-stone-700 break-all">
+                              {paymentSettings.bank_name}: {paymentSettings.bank_account_number}
+                            </p>
+                            <p className="text-stone-600">a.n. {paymentSettings.bank_account_holder}</p>
+                            <button
+                              type="button"
+                              onClick={handleCopyBank}
+                              className="mt-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-800 text-[10px] font-bold cursor-pointer"
+                            >
+                              <Copy className="w-3 h-3 text-[#c87a58]" />
+                              <span>{copiedAccount ? 'Tersalin' : 'Salin Rekening'}</span>
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
                       {resPaymentProofUrl ? (
                         <div className="flex items-center justify-between bg-white p-2 rounded-lg border border-stone-200">
                           <span className="text-emerald-700 font-bold truncate">✓ {resPaymentProofName || 'Bukti terunggah'}</span>
@@ -2209,7 +2238,6 @@ function ArunaPochaStyleContent() {
                           disabled={isSubmitting}
                           className="w-full py-3.5 rounded-xl bg-[#c87a58] hover:bg-[#b86948] text-white font-black text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer active:scale-95 disabled:opacity-50"
                         >
-                          {isSubmitting ? 'Memproses Pesanan...' : 'Kirim Pesanan Sekarang'}
                           {isSubmitting ? 'Memproses Pesanan...' : (!currentTable ? 'Wajib Scan Meja Terlebih Dahulu' : 'Kirim Pesanan Sekarang')}
                         </button>
                       </div>

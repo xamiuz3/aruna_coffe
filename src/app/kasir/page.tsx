@@ -7,7 +7,7 @@ import { AdminAuth } from '@/lib/auth';
 import { Order, OrderStatus } from '@/lib/types';
 import { playNotificationSound, unlockAudioContext } from '@/lib/sound';
 import { RealtimeOrders } from '@/lib/realtime';
-import { isWitaToday, getWitaShift } from '@/lib/time';
+import { isWitaToday, getWitaShift, getWitaDateStr, formatWitaTime } from '@/lib/time';
 import { ReceiptPrint } from '@/components/ReceiptPrint';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { AdminTopNav } from '@/components/AdminTopNav';
@@ -77,6 +77,7 @@ export default function KasirDashboard() {
     return () => window.removeEventListener('aruna_admin_auth_changed', handleAuthChange);
   }, []);
 
+  const hasInitializedRef = useRef<boolean>(false);
   const prevOrderCountRef = useRef<number>(0);
   const knownOrderIdsRef = useRef<Set<string>>(new Set());
   const soundEnabledRef = useRef<boolean>(true);
@@ -89,9 +90,14 @@ export default function KasirDashboard() {
     if (soundEnabledRef.current) {
       playNotificationSound();
     }
-    const label = order 
-      ? `🔔 Pesanan Baru Masuk! Meja ${order.table_number} (${order.customer_name}) · Rp ${order.total_amount.toLocaleString('id-ID')}`
-      : '🔔 Ada pesanan baru masuk dari pelanggan!';
+    const locLabel = order
+      ? (order.table_number.toLowerCase().includes('meja') || order.table_number.toLowerCase().includes('lantai')
+          ? order.table_number
+          : `Meja ${order.table_number}`)
+      : '';
+    const label = order
+      ? `Pesanan Baru Masuk! ${locLabel} (${order.customer_name}) · Rp ${order.total_amount.toLocaleString('id-ID')}`
+      : 'Ada pesanan baru masuk dari pelanggan!';
     setNotificationBanner(label);
     setTimeout(() => setNotificationBanner(null), 7000);
   };
@@ -114,28 +120,26 @@ export default function KasirDashboard() {
   };
 
   const fetchOrders = async () => {
-    const list = await CafeStore.getOrders();
-    
-    // Inisialisasi set known order IDs pertama kali (supaya order lama tidak memicu bunyi bel)
-    if (knownOrderIdsRef.current.size === 0) {
+    const list = await CafeStore.getOrders(true);
+
+    if (!hasInitializedRef.current) {
+      hasInitializedRef.current = true;
       list.forEach(o => knownOrderIdsRef.current.add(o.id));
       prevOrderCountRef.current = list.length;
       setOrders(list);
       return;
     }
 
-    // Deteksi pesanan baru nyata hanya jika jumlah pesanan bertambah sejak load
     const now = Date.now();
     const newItems = list.filter(o => {
       if (knownOrderIdsRef.current.has(o.id)) return false;
       const orderTime = new Date(o.created_at).getTime();
-      const isJustCreated = !isNaN(orderTime) && (now - orderTime) < 60 * 1000;
-      return isJustCreated;
+      return !isNaN(orderTime) && (now - orderTime) < 120 * 1000;
     });
 
     list.forEach(o => knownOrderIdsRef.current.add(o.id));
 
-    if (newItems.length > 0 && prevOrderCountRef.current > 0 && list.length > prevOrderCountRef.current) {
+    if (newItems.length > 0) {
       triggerNewOrderAlert(newItems[0]);
     }
 
@@ -155,7 +159,7 @@ export default function KasirDashboard() {
 
     fetchOrders();
 
-    // 1. Langsung tangkap event Realtime (Cross-Tab BroadcastChannel & Supabase Realtime)
+    // Tangkap event Realtime (Cross-Tab BroadcastChannel & Supabase Realtime)
     const unsubscribeRealtime = RealtimeOrders.subscribe((event) => {
       if (event.type === 'NEW_ORDER') {
         if (!knownOrderIdsRef.current.has(event.order.id)) {
@@ -163,8 +167,12 @@ export default function KasirDashboard() {
           setOrders(prev => [event.order, ...prev.filter(o => o.id !== event.order.id)]);
           triggerNewOrderAlert(event.order);
         }
+        // Payload realtime Supabase hanya mengirim kolom tabel orders tanpa relasi order_items
+        if (!event.order.items || event.order.items.length === 0) {
+          fetchOrders();
+        }
       } else if (event.type === 'UPDATE_ORDER') {
-        setOrders(prev => prev.map(o => o.id === event.order.id ? event.order : o));
+        setOrders(prev => prev.map(o => o.id === event.order.id ? { ...o, ...event.order, items: event.order.items ?? o.items } : o));
       } else if (event.type === 'DELETE_ORDER') {
         setOrders(prev => prev.filter(o => o.id !== event.orderId));
       }
@@ -240,10 +248,10 @@ export default function KasirDashboard() {
     return getWitaShift(order.created_at);
   };
 
-  // Filter pesanan khusus sesuai shift aktif (kecuali Admin Owner yang melihat semua)
+  // Filter pesanan sesuai shift aktif; reservasi dan Admin Owner tampil lintas shift agar jadwal kedatangan tidak terlewat
   const shiftOrders = activeShiftName === 'Admin Owner'
     ? orders
-    : orders.filter(o => getOrderShift(o) === activeShiftName);
+    : orders.filter(o => o.order_type === 'reservation' || getOrderShift(o) === activeShiftName);
 
   // Counts for tabs & top stats (khusus shift aktif)
   const allCount = shiftOrders.length;
@@ -451,7 +459,7 @@ export default function KasirDashboard() {
                   Aktif
                 </span>
                 <span className="text-[10px] text-stone-400 font-medium block mt-0.5">
-                  93% pesan terkirim
+                  Terhubung ke webhook kasir
                 </span>
               </div>
               <div className="w-10 h-10 rounded-xl bg-emerald-50 text-[#1b3728] flex items-center justify-center shrink-0">
@@ -604,7 +612,9 @@ export default function KasirDashboard() {
                             </span>
                           )}
                           <span className="px-2 py-0.5 rounded-md bg-stone-100 border border-stone-200/90 text-[11px] font-bold text-stone-800">
-                            Meja {tableNumOnly}
+                            {order.table_number.toLowerCase().includes('meja') || order.table_number.toLowerCase().includes('lantai')
+                              ? order.table_number
+                              : `Meja ${tableNumOnly}`}
                           </span>
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                             isReservation ? 'bg-amber-100 text-amber-900' : 'bg-stone-100 text-stone-600'
@@ -828,10 +838,12 @@ export default function KasirDashboard() {
                           <td className="py-3 px-2 sm:px-3 text-center whitespace-nowrap">
                             <div className="inline-flex flex-col items-center">
                               <span className="w-8 h-8 rounded-lg bg-stone-100 border border-stone-200/80 flex items-center justify-center font-bold text-stone-800 text-xs shadow-2xs">
-                                {tableNumOnly}
+                                {order.order_type === 'reservation' ? 'RSV' : tableNumOnly}
                               </span>
                               <span className="text-[10px] text-stone-400 font-normal mt-0.5">
-                                Meja {tableNumOnly}
+                                {order.table_number.toLowerCase().includes('meja') || order.table_number.toLowerCase().includes('lantai')
+                                  ? order.table_number
+                                  : `Meja ${tableNumOnly}`}
                               </span>
                             </div>
                           </td>
@@ -1145,7 +1157,7 @@ export default function KasirDashboard() {
                   <strong className="text-stone-900">
                     {detailOrder.order_type === 'reservation'
                       ? `${detailOrder.reservation_date || 'Hari ini'} (${detailOrder.guest_count} Tamu)`
-                      : new Date(detailOrder.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB'}
+                      : formatWitaTime(detailOrder.created_at) + ' WITA'}
                   </strong>
                   <p className="text-stone-500 text-[11px]">Metode: {detailOrder.payment_method === 'qris' ? 'QRIS BRI' : 'Kasir'}</p>
                 </div>
@@ -1398,17 +1410,18 @@ function formatOrderTime(createdAt: string): {
   const d = new Date(createdAt);
   if (isNaN(d.getTime())) return { displayDate: '-', timeStr: '-', timeAgo: '', isToday: false, isRecent: false, diffMinutes: 0 };
 
-  const now = new Date();
-  const diffMs = Math.max(0, now.getTime() - d.getTime());
+  const diffMs = Math.max(0, Date.now() - d.getTime());
   const diffMinutes = Math.floor(diffMs / (1000 * 60));
   const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
 
-  const isToday = d.toDateString() === now.toDateString();
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
-  const isYesterday = d.toDateString() === yesterday.toDateString();
+  const orderWitaDate = getWitaDateStr(d);
+  const todayWitaDate = getWitaDateStr();
+  const yesterdayWitaDate = getWitaDateStr(undefined, -1);
 
-  const timeStr = d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace(':', '.');
+  const isToday = orderWitaDate === todayWitaDate;
+  const isYesterday = orderWitaDate === yesterdayWitaDate;
+
+  const timeStr = formatWitaTime(d).replace(':', '.');
 
   let dateLabel = '';
   if (isToday) {
@@ -1416,7 +1429,7 @@ function formatOrderTime(createdAt: string): {
   } else if (isYesterday) {
     dateLabel = 'Kemarin';
   } else {
-    dateLabel = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+    dateLabel = d.toLocaleDateString('id-ID', { timeZone: 'Asia/Makassar', day: 'numeric', month: 'short' });
   }
 
   let timeAgo = '';
@@ -1429,7 +1442,7 @@ function formatOrderTime(createdAt: string): {
   } else if (isYesterday) {
     timeAgo = 'Kemarin';
   } else {
-    timeAgo = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+    timeAgo = d.toLocaleDateString('id-ID', { timeZone: 'Asia/Makassar', day: 'numeric', month: 'short' });
   }
 
   const isRecent = diffMinutes < 30 && isToday;
@@ -1458,7 +1471,7 @@ function formatSchedule(order: Order) {
     }
     return `${raw || 'Hari ini'} · ${order.guest_count || 4} tamu`;
   }
-  const timeStr = new Date(order.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  const timeStr = formatWitaTime(order.created_at);
   return `${order.items?.length || 0} menu · ${timeStr}`;
 }
 

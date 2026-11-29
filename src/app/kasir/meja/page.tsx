@@ -7,7 +7,7 @@ import { CafeStore } from '@/lib/store';
 import { AdminAuth } from '@/lib/auth';
 import { TableItem, Order } from '@/lib/types';
 import { RealtimeOrders } from '@/lib/realtime';
-import { isWitaToday, getWitaShift } from '@/lib/time';
+import { isWitaToday, formatWitaTime } from '@/lib/time';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { AdminTopNav } from '@/components/AdminTopNav';
 import { 
@@ -148,12 +148,13 @@ export default function TableQRGeneratorPage() {
     };
     const unsubscribeRealtime = RealtimeOrders.subscribe((event) => {
       if (event.type === 'NEW_ORDER' || event.type === 'UPDATE_ORDER' || event.type === 'DELETE_ORDER') {
-        CafeStore.getOrders(true).then(setOrders);
-        loadTables();
+        handleUpdate();
       }
     });
+    const pollInterval = setInterval(handleUpdate, 4000);
     window.addEventListener('arjuna_store_updated', handleUpdate);
     return () => {
+      clearInterval(pollInterval);
       unsubscribeRealtime();
       window.removeEventListener('arjuna_store_updated', handleUpdate);
       window.removeEventListener('aruna_admin_auth_changed', handleAuth);
@@ -454,18 +455,21 @@ export default function TableQRGeneratorPage() {
 
             {/* Floor row: Lantai & Occupancy count */}
             {(() => {
-              const activeSession = session || (typeof window !== 'undefined' ? AdminAuth.getSession() : null);
-              const curShift = activeSession?.shift || 'Shift Pagi';
-
-              // Hanya hitung pesanan aktif HARI INI (WITA) yang sesuai shift aktif (atau semua shift jika Owner)
+              // Okupansi meja fisik selalu menampilkan semua pesanan dine-in aktif hari ini lintas shift agar detail tamu tidak hilang saat pergantian shift
               const activeTodayOrders = orders.filter(o => {
                 if (o.order_type !== 'dine_in') return false;
                 if (o.status !== 'pending_payment' && o.status !== 'confirmed' && o.status !== 'processing') return false;
-                if (!isWitaToday(o.created_at)) return false;
-                if (curShift === 'Admin Owner') return true;
-                const orderShift = o.shift || getWitaShift(o.created_at);
-                return orderShift === curShift;
+                return isWitaToday(o.created_at);
               });
+
+              const isSameTableName = (a: string, b: string) => {
+                const cleanA = a.trim().toLowerCase();
+                const cleanB = b.trim().toLowerCase();
+                if (cleanA === cleanB) return true;
+                const dA = cleanA.replace(/\D/g, '');
+                const dB = cleanB.replace(/\D/g, '');
+                return Boolean(dA && dB && dA.padStart(2, '0') === dB.padStart(2, '0'));
+              };
 
               // Ambil meja sesuai lantai yang aktif
               const currentFloorTables = tables.filter(t => {
@@ -507,17 +511,15 @@ export default function TableQRGeneratorPage() {
               });
 
               const occupiedCount = displayTables.filter(t => {
-                const numOnly = t.table_number.replace(/\D/g, '').padStart(2, '0');
-                const hasOrder = activeTodayOrders.some(o => o.table_number.replace(/\D/g, '').padStart(2, '0') === numOnly);
+                const hasOrder = activeTodayOrders.some(o => isSameTableName(o.table_number, t.table_number));
                 return hasOrder || t.status === 'occupied';
               }).length;
 
-              const selectedNumOnly = selectedTableNum.replace(/\D/g, '').padStart(2, '0');
               const selectedActiveOrder = activeTodayOrders.find(
-                o => o.table_number.replace(/\D/g, '').padStart(2, '0') === selectedNumOnly
+                o => isSameTableName(o.table_number, selectedTableNum)
               );
               const selectedTableObj = displayTables.find(
-                t => t.table_number.replace(/\D/g, '').padStart(2, '0') === selectedNumOnly || t.table_number.toLowerCase() === selectedTableNum.toLowerCase()
+                t => isSameTableName(t.table_number, selectedTableNum)
               );
               const isSelectedManualOccupied = selectedTableObj?.status === 'occupied' && !selectedActiveOrder;
               const isSelectedOccupied = Boolean(selectedActiveOrder) || isSelectedManualOccupied;
@@ -593,15 +595,13 @@ export default function TableQRGeneratorPage() {
                   ) : (
                     <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 sm:gap-3.5">
                       {displayTables.map((tbl) => {
-                        const tableNumOnly = tbl.table_number.replace(/\D/g, '').padStart(2, '0');
-                        const cleanTblName = tbl.table_number.includes('Meja') ? tbl.table_number : `Meja ${tableNumOnly}`;
                         const activeOrder = activeTodayOrders.find(
-                          o => o.table_number.replace(/\D/g, '').padStart(2, '0') === tableNumOnly || o.table_number.toLowerCase() === tbl.table_number.toLowerCase()
+                          o => isSameTableName(o.table_number, tbl.table_number)
                         );
                         const isOrderOccupied = Boolean(activeOrder);
                         const isManualOccupied = tbl.status === 'occupied' && !isOrderOccupied;
                         const isOccupied = isOrderOccupied || isManualOccupied;
-                        const isSelected = selectedTableNum.toLowerCase() === tbl.table_number.toLowerCase() || selectedTableNum === cleanTblName;
+                        const isSelected = isSameTableName(selectedTableNum, tbl.table_number);
 
                         return (
                           <div
@@ -628,7 +628,11 @@ export default function TableQRGeneratorPage() {
                             <span className={`text-[10px] mt-1 font-bold block ${
                               isOccupied ? 'text-[#1b3728]' : 'text-stone-400 font-medium'
                             }`}>
-                              {isOrderOccupied ? 'Terisi' : isManualOccupied ? 'Walk-in' : 'Kosong'}
+                              {isOrderOccupied
+                                ? `Terisi${activeOrder?.items?.length ? ` · ${activeOrder.items.length} menu` : ''}`
+                                : isManualOccupied
+                                ? 'Walk-in'
+                                : 'Kosong'}
                             </span>
                           </div>
                         );
@@ -682,7 +686,7 @@ export default function TableQRGeneratorPage() {
                       <p className="text-xs text-stone-500 font-medium">
                         {selectedActiveOrder ? (
                           <>
-                            Pesanan aktif · {new Date(selectedActiveOrder.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} · #{selectedActiveOrder.order_number} · <strong className="text-stone-800">{selectedActiveOrder.customer_name}</strong>
+                            Pesanan aktif · {formatWitaTime(selectedActiveOrder.created_at)} WITA · #{selectedActiveOrder.order_number} · <strong className="text-stone-800">{selectedActiveOrder.customer_name}</strong>
                           </>
                         ) : isSelectedManualOccupied ? (
                           'Tamu walk-in menempati meja · Belum ada pesanan masuk aplikasi'
@@ -690,6 +694,11 @@ export default function TableQRGeneratorPage() {
                           'Status Kosong · Meja bersih dan siap digunakan tamu baru'
                         )}
                       </p>
+                      {selectedActiveOrder && selectedActiveOrder.items && selectedActiveOrder.items.length > 0 && (
+                        <p className="text-[11px] text-[#1b3728] font-semibold">
+                          Menu dipesan: {selectedActiveOrder.items.map(it => `${it.quantity}x ${it.item_name}`).join(', ')}
+                        </p>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-2 flex-wrap">
@@ -727,7 +736,7 @@ export default function TableQRGeneratorPage() {
                           <button
                             type="button"
                             onClick={() => {
-                              const tblObj = tables.find(t => t.table_number.replace(/\D/g, '').padStart(2, '0') === selectedNumOnly || t.table_number === selectedTableNum);
+                              const tblObj = tables.find(t => isSameTableName(t.table_number, selectedTableNum)) || selectedTableObj;
                               if (tblObj) handlePrintSingle(tblObj);
                             }}
                             className="px-3.5 py-2 rounded-xl bg-white hover:bg-stone-100 border border-stone-300 text-stone-700 text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
@@ -750,7 +759,7 @@ export default function TableQRGeneratorPage() {
                           <button
                             type="button"
                             onClick={() => {
-                              const tblObj = tables.find(t => t.table_number.replace(/\D/g, '').padStart(2, '0') === selectedNumOnly || t.table_number === selectedTableNum);
+                              const tblObj = tables.find(t => isSameTableName(t.table_number, selectedTableNum)) || selectedTableObj;
                               if (tblObj) handlePrintSingle(tblObj);
                             }}
                             className="px-4 py-2 rounded-xl bg-[#1b3728] hover:bg-[#152c20] text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
