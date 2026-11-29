@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   ADMIN_COOKIE_NAME,
-  getKasirValidPins,
   getOwnerValidPasswords,
   getSessionCookieOptions,
   matchesAnySecret,
   signAdminSession,
 } from '@/lib/server-auth';
+import { verifyKasirShiftPassword } from '@/lib/staff-credentials';
 
 export async function POST(req: NextRequest) {
   try {
@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
     } | null = null;
 
     if (shiftChoice === 'Shift Pagi' || shiftChoice === 'Shift Malam') {
-      if (matchesAnySecret(passwordInput, getKasirValidPins())) {
+      if (await verifyKasirShiftPassword(shiftChoice, passwordInput)) {
         matched = {
           username: shiftChoice === 'Shift Pagi' ? 'kasir_pagi' : 'kasir_malam',
           role: 'kasir',
@@ -45,8 +45,8 @@ export async function POST(req: NextRequest) {
         };
       }
     } else if (usernameInput === 'kasir' || usernameInput === 'kasir_pagi' || usernameInput === 'kasir_malam') {
-      if (matchesAnySecret(passwordInput, getKasirValidPins())) {
-        const defaultShift = usernameInput === 'kasir_malam' ? 'Shift Malam' : 'Shift Pagi';
+      const defaultShift = usernameInput === 'kasir_malam' ? 'Shift Malam' : 'Shift Pagi';
+      if (await verifyKasirShiftPassword(defaultShift, passwordInput)) {
         matched = {
           username: usernameInput,
           role: 'kasir',

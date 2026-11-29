@@ -830,20 +830,8 @@ export default function PengaturanPembayaranPage() {
                       </h3>
                     </div>
                     <p className="text-xs text-amber-900/80 leading-relaxed">
-                      Sistem login POS mendukung akun Owner dan Kasir. Jika lupa password yang baru dibuat, Anda dapat menggunakan kredensial bawaan berikut:
+                      Perubahan password/PIN untuk Kasir Pagi dan Kasir Malam dilakukan langsung oleh Admin Owner melalui halaman Ringkasan Bisnis (Owner). Untuk mengganti password Admin Owner, perbarui Environment Variable <code className="font-mono bg-white px-1 py-0.5 rounded">ADMIN_OWNER_PASSWORD</code> di server.
                     </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                      <div className="bg-white p-3 rounded-xl border border-amber-200 shadow-2xs space-y-1">
-                        <span className="text-[10px] font-bold text-stone-400 uppercase block">Akun Owner / Admin:</span>
-                        <p className="text-xs font-mono font-bold text-stone-900">User: admin</p>
-                        <p className="text-xs font-mono text-stone-600">Default PIN: 1988</p>
-                      </div>
-                      <div className="bg-white p-3 rounded-xl border border-amber-200 shadow-2xs space-y-1">
-                        <span className="text-[10px] font-bold text-stone-400 uppercase block">Akun Kasir Dispatch:</span>
-                        <p className="text-xs font-mono font-bold text-stone-900">User: kasir</p>
-                        <p className="text-xs font-mono text-stone-600">Default PIN: 1234</p>
-                      </div>
-                    </div>
                   </div>
                 </div>
 

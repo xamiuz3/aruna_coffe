@@ -10,14 +10,70 @@ import {
   Download, 
   Search,
   ShieldCheck,
-  ArrowUpRight
+  ArrowUpRight,
+  KeyRound,
+  Eye,
+  EyeOff,
+  Check
 } from 'lucide-react';
+
+interface StaffMeta {
+  isCustom: boolean;
+  updatedAt: string | null;
+  updatedBy: string | null;
+}
 
 export default function AdminOwnerDashboard() {
   const [orders, setOrders] = useState<Order[]>(() => CafeStore.getInitialOrders());
   const [filterPeriod, setFilterPeriod] = useState<'today' | 'week' | 'month' | 'all'>('month');
   const [filterMethod, setFilterMethod] = useState<'all' | 'cashier' | 'qris'>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [staffMeta, setStaffMeta] = useState<Record<'Shift Pagi' | 'Shift Malam', StaffMeta> | null>(null);
+  const [pagiPwd, setPagiPwd] = useState('');
+  const [malamPwd, setMalamPwd] = useState('');
+  const [showPagiPwd, setShowPagiPwd] = useState(false);
+  const [showMalamPwd, setShowMalamPwd] = useState(false);
+  const [savingShift, setSavingShift] = useState<'Shift Pagi' | 'Shift Malam' | null>(null);
+  const [pwdFeedback, setPwdFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  useEffect(() => {
+    fetch('/api/auth/staff-passwords', { cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => {
+        if (d?.success && d.meta) setStaffMeta(d.meta);
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleSaveKasirPassword = async (shift: 'Shift Pagi' | 'Shift Malam') => {
+    const pwd = (shift === 'Shift Pagi' ? pagiPwd : malamPwd).trim();
+    setPwdFeedback(null);
+    if (pwd.length < 4) {
+      setPwdFeedback({ type: 'error', text: `Password ${shift} minimal 4 karakter.` });
+      return;
+    }
+    setSavingShift(shift);
+    try {
+      const res = await fetch('/api/auth/staff-passwords', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ shift, newPassword: pwd }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        setPwdFeedback({ type: 'error', text: data?.error || `Gagal memperbarui password ${shift}.` });
+      } else {
+        if (data.meta) setStaffMeta(data.meta);
+        if (shift === 'Shift Pagi') setPagiPwd('');
+        else setMalamPwd('');
+        setPwdFeedback({ type: 'success', text: `Password ${shift} berhasil diperbarui.` });
+      }
+    } catch {
+      setPwdFeedback({ type: 'error', text: 'Gagal menghubungi server.' });
+    } finally {
+      setSavingShift(null);
+    }
+  };
 
   useEffect(() => {
     const load = () => CafeStore.getOrders(true).then(setOrders);
@@ -539,6 +595,105 @@ export default function AdminOwnerDashboard() {
                   })}
                 </tbody>
               </table>
+            </div>
+          </div>
+
+          {/* KELOLA PASSWORD KASIR PAGI & MALAM (KHUSUS OWNER) */}
+          <div className="bg-white rounded-3xl border border-stone-200/90 shadow-2xs p-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-stone-150 pb-4">
+              <div>
+                <h3 className="text-xl font-serif font-bold text-stone-900 tracking-tight flex items-center gap-2">
+                  <KeyRound className="w-5 h-5 text-[#1b3728]" />
+                  <span>Kelola Password Kasir</span>
+                </h3>
+                <p className="text-xs text-stone-600 mt-0.5">
+                  Atur password atau PIN masuk secara terpisah untuk Kasir Shift Pagi dan Shift Malam
+                </p>
+              </div>
+            </div>
+
+            {pwdFeedback && (
+              <div className={`p-3 rounded-xl border text-xs font-bold flex items-center gap-2 ${
+                pwdFeedback.type === 'success'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                  : 'bg-rose-50 border-rose-200 text-rose-800'
+              }`}>
+                <Check className="w-4 h-4 shrink-0" />
+                <span>{pwdFeedback.text}</span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {(['Shift Pagi', 'Shift Malam'] as const).map((shiftName) => {
+                const isPagi = shiftName === 'Shift Pagi';
+                const val = isPagi ? pagiPwd : malamPwd;
+                const setVal = isPagi ? setPagiPwd : setMalamPwd;
+                const show = isPagi ? showPagiPwd : showMalamPwd;
+                const setShow = isPagi ? setShowPagiPwd : setShowMalamPwd;
+                const meta = staffMeta?.[shiftName];
+
+                return (
+                  <form
+                    key={shiftName}
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      handleSaveKasirPassword(shiftName);
+                    }}
+                    className="p-4 rounded-2xl border border-stone-200 bg-[#faf9f6] space-y-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <h4 className="text-sm font-bold text-stone-900">{shiftName}</h4>
+                        <p className="text-[11px] text-stone-600">
+                          {isPagi ? 'Jam 08.00 - 17.00 WITA' : 'Jam 17.00 - Tutup WITA'}
+                        </p>
+                      </div>
+                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                        meta?.isCustom
+                          ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                          : 'bg-stone-200 text-stone-700'
+                      }`}>
+                        {meta?.isCustom ? 'Password Custom' : 'PIN Standar'}
+                      </span>
+                    </div>
+
+                    <div className="relative">
+                      <input
+                        type={show ? 'text' : 'password'}
+                        minLength={4}
+                        required
+                        placeholder={`Password baru ${shiftName} (min. 4 karakter)`}
+                        value={val}
+                        onChange={(e) => setVal(e.target.value)}
+                        className="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-stone-300 bg-white text-xs font-bold text-stone-900 placeholder:text-stone-500 focus:border-[#1b3728] focus:ring-2 focus:ring-[#1b3728]/20 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShow(!show)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-600 hover:text-stone-900 cursor-pointer"
+                        aria-label={`Tampilkan password ${shiftName}`}
+                      >
+                        {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] text-stone-600">
+                        {meta?.updatedAt
+                          ? `Diubah: ${formatWitaTime(meta.updatedAt)} WITA`
+                          : 'Belum pernah diubah'}
+                      </span>
+                      <button
+                        type="submit"
+                        disabled={savingShift === shiftName}
+                        className="px-4 py-2 rounded-xl bg-[#1b3728] hover:bg-[#152c20] disabled:opacity-50 text-white text-xs font-bold cursor-pointer transition-colors"
+                      >
+                        {savingShift === shiftName ? 'Menyimpan...' : `Simpan ${shiftName}`}
+                      </button>
+                    </div>
+                  </form>
+                );
+              })}
             </div>
           </div>
 
