@@ -44,10 +44,11 @@ export default function TableQRGeneratorPage() {
     }));
   });
   const [orders, setOrders] = useState<Order[]>(() => CafeStore.getInitialOrders());
-  const [selectedTableNum, setSelectedTableNum] = useState<string>('Meja 14');
+  const [selectedTableNum, setSelectedTableNum] = useState<string>('Meja 01');
   const [activeOrderModal, setActiveOrderModal] = useState<Order | null>(null);
   const [activeFloor, setActiveFloor] = useState<'Lantai 1' | 'Lantai 2'>('Lantai 1');
   const [loading, setLoading] = useState(false);
+  const [session, setSession] = useState<any>(null);
   
   // Pagination & Search State
   const [currentPage, setCurrentPage] = useState(1);
@@ -119,19 +120,24 @@ export default function TableQRGeneratorPage() {
     loadTables();
   }, [loadTables]);
   useEffect(() => {
-    CafeStore.getOrders().then(setOrders);
+    setSession(AdminAuth.getSession());
+    const handleAuth = () => setSession(AdminAuth.getSession());
+    window.addEventListener('aruna_admin_auth_changed', handleAuth);
+
+    CafeStore.getOrders(true).then(setOrders);
     const handleUpdate = () => {
-      CafeStore.getOrders().then(setOrders);
+      CafeStore.getOrders(true).then(setOrders);
     };
     const unsubscribeRealtime = RealtimeOrders.subscribe((event) => {
-      if (event.type === 'NEW_ORDER' || event.type === 'UPDATE_ORDER') {
-        CafeStore.getOrders().then(setOrders);
+      if (event.type === 'NEW_ORDER' || event.type === 'UPDATE_ORDER' || event.type === 'DELETE_ORDER') {
+        CafeStore.getOrders(true).then(setOrders);
       }
     });
     window.addEventListener('arjuna_store_updated', handleUpdate);
     return () => {
       unsubscribeRealtime();
       window.removeEventListener('arjuna_store_updated', handleUpdate);
+      window.removeEventListener('aruna_admin_auth_changed', handleAuth);
     };
   }, []);
 
@@ -240,10 +246,10 @@ export default function TableQRGeneratorPage() {
       ? filteredTables 
       : paginatedTables;
 
-  const session = typeof window !== 'undefined' ? AdminAuth.getSession() : null;
-  const activeShiftName = session?.shift || 'Shift Pagi';
+  const activeSession = session || (typeof window !== 'undefined' ? AdminAuth.getSession() : null);
+  const activeShiftName = activeSession?.shift || 'Shift Pagi';
   const shiftHours = activeShiftName === 'Shift Malam' ? '17.00 - Tutup' : activeShiftName === 'Admin Owner' ? 'Akses Laporan Penuh' : '08.00 - 17.00';
-  const sessionName = session?.name || 'Aruna S. · Kasir Pagi';
+  const sessionName = activeSession?.name || 'Aruna S. · Kasir Pagi';
 
   return (
     <div className="min-h-screen bg-[#f4f2ee] text-[#1c1917] flex flex-col lg:flex-row items-start antialiased font-sans">
@@ -336,127 +342,142 @@ export default function TableQRGeneratorPage() {
             </div>
 
             {/* Floor row: Lantai 1 & Occupancy count */}
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-stone-800">
-                Lantai 1
-              </span>
-
-              {(() => {
-                const occupiedCount = tables.filter(t => {
-                  const match = orders.some(o => 
-                    o.order_type === 'dine_in' && 
-                    (o.status === 'pending_payment' || o.status === 'confirmed' || o.status === 'processing') &&
-                    o.table_number.replace(/\D/g, '') === t.table_number.replace(/\D/g, '')
-                  );
-                  return match || t.status === 'occupied';
-                }).length;
-                return (
-                  <span className="text-xs text-stone-400 font-medium">
-                    {occupiedCount || 8} dari 14 meja terisi
-                  </span>
-                );
-              })()}
-            </div>
-
-            {/* BAR & KASIR Indicator Bar */}
-            <div className="w-full max-w-xl mx-auto py-2.5 bg-[#1b3728] text-white rounded-xl text-center text-xs font-bold uppercase tracking-widest shadow-2xs">
-              BAR & KASIR
-            </div>
-
-            {/* 14 Tables Grid (7 Columns on desktop matching Screenshot 6) */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 sm:gap-3.5">
-              {tables.slice(0, 14).map((tbl) => {
-                const tableNumOnly = tbl.table_number.replace(/\D/g, '').padStart(2, '0');
-                const cleanTblName = `Meja ${tableNumOnly}`;
-                
-                // Check if table has an active order
-                const activeOrder = orders.find(o => 
-                  o.order_type === 'dine_in' && 
-                  (o.status === 'pending_payment' || o.status === 'confirmed' || o.status === 'processing') &&
-                  o.table_number.replace(/\D/g, '') === tableNumOnly
-                );
-                const isOccupied = Boolean(activeOrder) || tbl.status === 'occupied';
-                const isSelected = selectedTableNum === cleanTblName;
-
-                return (
-                  <div
-                    key={tbl.id}
-                    onClick={() => setSelectedTableNum(cleanTblName)}
-                    className={`rounded-2xl p-4 flex flex-col items-center justify-center text-center transition-all cursor-pointer relative ${
-                      isSelected
-                        ? 'ring-2 ring-[#1b3728] shadow-md scale-102 z-10'
-                        : 'hover:shadow-xs'
-                    } ${
-                      isOccupied
-                        ? 'bg-[#dce7de] border border-[#b2cbb6] text-[#1b3728]'
-                        : 'bg-white border border-stone-200 text-stone-700 hover:border-stone-300'
-                    }`}
-                  >
-                    <UtensilsCrossed className={`w-5 h-5 mb-2 ${isOccupied ? 'text-[#1b3728]' : 'text-stone-400'}`} />
-                    <span className="text-xs font-bold block leading-tight">
-                      {cleanTblName}
-                    </span>
-                    <span className={`text-[10px] mt-1 font-medium block ${
-                      isOccupied ? 'text-[#1b3728] font-bold' : 'text-stone-400'
-                    }`}>
-                      {isOccupied ? 'Terisi' : 'Kosong'}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Bottom Selected Table Preview Drawer (Figma Screenshot 6) */}
             {(() => {
-              const numOnly = selectedTableNum.replace(/\D/g, '').padStart(2, '0');
-              const activeOrder = orders.find(o => 
-                o.order_type === 'dine_in' && 
-                (o.status === 'pending_payment' || o.status === 'confirmed' || o.status === 'processing') &&
-                o.table_number.replace(/\D/g, '') === numOnly
+              const activeSession = session || (typeof window !== 'undefined' ? AdminAuth.getSession() : null);
+              const curShift = activeSession?.shift || 'Shift Pagi';
+              const todayStr = new Date().toDateString();
+
+              // Hanya hitung pesanan aktif HARI INI yang sesuai shift aktif (atau semua shift jika Owner)
+              const activeTodayOrders = orders.filter(o => {
+                if (o.order_type !== 'dine_in') return false;
+                if (o.status !== 'pending_payment' && o.status !== 'confirmed' && o.status !== 'processing') return false;
+                if (new Date(o.created_at).toDateString() !== todayStr) return false;
+                if (curShift === 'Admin Owner') return true;
+                const orderShift = o.shift || (new Date(o.created_at).getHours() >= 8 && new Date(o.created_at).getHours() < 17 ? 'Shift Pagi' : 'Shift Malam');
+                return orderShift === curShift;
+              });
+
+              // Pastikan selalu tampil 14 meja rapi (Meja 01 - Meja 14) sesuai desain Figma
+              const gridTables = Array.from({ length: 14 }, (_, idx) => {
+                const numStr = String(idx + 1).padStart(2, '0');
+                const existing = tables.find(t => t.table_number.replace(/\D/g, '').padStart(2, '0') === numStr);
+                return existing || {
+                  id: `tbl-${numStr}`,
+                  table_number: `Meja ${numStr}`,
+                  capacity: 4,
+                  status: 'available' as const,
+                  orderUrl: `/order?table=${encodeURIComponent(`Meja ${numStr}`)}`,
+                };
+              });
+
+              const occupiedCount = gridTables.filter(t => {
+                const numOnly = t.table_number.replace(/\D/g, '').padStart(2, '0');
+                return activeTodayOrders.some(o => o.table_number.replace(/\D/g, '').padStart(2, '0') === numOnly);
+              }).length;
+
+              const selectedNumOnly = selectedTableNum.replace(/\D/g, '').padStart(2, '0');
+              const selectedActiveOrder = activeTodayOrders.find(
+                o => o.table_number.replace(/\D/g, '').padStart(2, '0') === selectedNumOnly
               );
 
               return (
-                <div className="bg-stone-50 border border-stone-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in duration-200">
-                  <div>
-                    <h3 className="text-sm font-bold text-stone-900 leading-tight">
-                      {selectedTableNum}
-                    </h3>
-                    <p className="text-xs text-stone-500 font-medium mt-0.5">
-                      {activeOrder ? (
-                        <>
-                          Pesanan aktif · {new Date(activeOrder.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} · #{activeOrder.order_number} · <strong className="text-stone-800">{activeOrder.customer_name}</strong>
-                        </>
-                      ) : (
-                        'Status Kosong · Siap digunakan tamu baru'
-                      )}
-                    </p>
+                <>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-stone-800">
+                      Lantai 1
+                    </span>
+                    <span className="text-xs text-stone-400 font-medium">
+                      {occupiedCount} dari 14 meja terisi
+                    </span>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    {activeOrder ? (
-                      <button
-                        type="button"
-                        onClick={() => setActiveOrderModal(activeOrder)}
-                        className="px-5 py-2.5 rounded-xl bg-[#1b3728] hover:bg-[#152c20] text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
-                      >
-                        <span>Lihat rincian</span>
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const tblObj = tables.find(t => t.table_number.replace(/\D/g, '').padStart(2, '0') === numOnly);
-                          if (tblObj) handlePrintSingle(tblObj);
-                        }}
-                        className="px-4 py-2 rounded-xl bg-white hover:bg-stone-100 border border-stone-300 text-stone-800 text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
-                      >
-                        <QrCode className="w-3.5 h-3.5" />
-                        <span>Cetak QR {selectedTableNum}</span>
-                      </button>
-                    )}
+                  {/* BAR & KASIR Indicator Bar */}
+                  <div className="w-full max-w-xl mx-auto py-2.5 bg-[#1b3728] text-white rounded-xl text-center text-xs font-bold uppercase tracking-widest shadow-2xs">
+                    BAR & KASIR
                   </div>
-                </div>
+
+                  {/* 14 Tables Grid (7 Columns on desktop matching Screenshot 6) */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 sm:gap-3.5">
+                    {gridTables.map((tbl) => {
+                      const tableNumOnly = tbl.table_number.replace(/\D/g, '').padStart(2, '0');
+                      const cleanTblName = `Meja ${tableNumOnly}`;
+                      const activeOrder = activeTodayOrders.find(
+                        o => o.table_number.replace(/\D/g, '').padStart(2, '0') === tableNumOnly
+                      );
+                      const isOccupied = Boolean(activeOrder);
+                      const isSelected = selectedTableNum === cleanTblName;
+
+                      return (
+                        <div
+                          key={tbl.id}
+                          onClick={() => setSelectedTableNum(cleanTblName)}
+                          className={`rounded-2xl p-4 flex flex-col items-center justify-center text-center transition-all cursor-pointer relative ${
+                            isSelected
+                              ? 'ring-2 ring-[#1b3728] shadow-md scale-102 z-10'
+                              : 'hover:shadow-xs'
+                          } ${
+                            isOccupied
+                              ? 'bg-[#dce7de] border border-[#b2cbb6] text-[#1b3728]'
+                              : 'bg-white border border-stone-200 text-stone-700 hover:border-stone-300'
+                          }`}
+                        >
+                          <UtensilsCrossed className={`w-5 h-5 mb-2 ${isOccupied ? 'text-[#1b3728]' : 'text-stone-400'}`} />
+                          <span className="text-xs font-bold block leading-tight">
+                            {cleanTblName}
+                          </span>
+                          <span className={`text-[10px] mt-1 font-medium block ${
+                            isOccupied ? 'text-[#1b3728] font-bold' : 'text-stone-400'
+                          }`}>
+                            {isOccupied ? 'Terisi' : 'Kosong'}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Bottom Selected Table Preview Drawer (Figma Screenshot 6) */}
+                  <div className="bg-stone-50 border border-stone-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in duration-200">
+                    <div>
+                      <h3 className="text-sm font-bold text-stone-900 leading-tight">
+                        {selectedTableNum}
+                      </h3>
+                      <p className="text-xs text-stone-500 font-medium mt-0.5">
+                        {selectedActiveOrder ? (
+                          <>
+                            Pesanan aktif · {new Date(selectedActiveOrder.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} · #{selectedActiveOrder.order_number} · <strong className="text-stone-800">{selectedActiveOrder.customer_name}</strong>
+                          </>
+                        ) : (
+                          'Status Kosong · Siap digunakan tamu baru'
+                        )}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {selectedActiveOrder ? (
+                        <button
+                          type="button"
+                          onClick={() => setActiveOrderModal(selectedActiveOrder)}
+                          className="px-5 py-2.5 rounded-xl bg-[#1b3728] hover:bg-[#152c20] text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
+                        >
+                          <span>Lihat rincian</span>
+                          <ChevronRight className="w-4 h-4" />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const tblObj = tables.find(t => t.table_number.replace(/\D/g, '').padStart(2, '0') === selectedNumOnly);
+                            if (tblObj) handlePrintSingle(tblObj);
+                          }}
+                          className="px-4 py-2 rounded-xl bg-white hover:bg-stone-100 border border-stone-300 text-stone-800 text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
+                        >
+                          <QrCode className="w-3.5 h-3.5" />
+                          <span>Cetak QR {selectedTableNum}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </>
               );
             })()}
 
