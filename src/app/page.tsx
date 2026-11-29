@@ -1671,7 +1671,7 @@ function ArunaPochaStyleContent() {
                               src={item.image_url || 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=600&auto=format&fit=crop&q=80'}
                               alt={item.name}
                               onError={(e) => {
-                                (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=600&auto=format&fit=crop&q=80';
+                                (e.target as HTMLImageElement).src = '/aruna-logo.jpg';
                               }}
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                             />

@@ -795,7 +795,14 @@ export default function StokManagementPage() {
                             <div className="w-12 h-12 rounded-xl overflow-hidden bg-stone-100 border border-stone-200/80 shrink-0 shadow-2xs relative">
                               {item.image_url ? (
                                 /* eslint-disable-next-line @next/next/no-img-element */
-                                <img src={item.image_url} alt={item.name} className="w-full h-full object-cover" />
+                                <img
+                                  src={item.image_url}
+                                  alt={item.name}
+                                  onError={(e) => {
+                                    (e.currentTarget as HTMLImageElement).src = '/aruna-logo.jpg';
+                                  }}
+                                  className="w-full h-full object-cover"
+                                />
                               ) : (
                                 <div className="w-full h-full flex items-center justify-center text-stone-400">
                                   <Coffee className="w-5 h-5" />
