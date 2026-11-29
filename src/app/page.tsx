@@ -89,8 +89,12 @@ function ArunaPochaStyleContent() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isCartDrawerOpen, setIsCartDrawerOpen] = useState<boolean>(false);
 
-  // RESERVATION STATE
-  const todayStr = new Date().toISOString().split('T')[0];
+  // RESERVATION STATE (Menggunakan Zona Waktu WITA / UTC+8)
+  const getWitaDateStr = (offsetDays = 0): string => {
+    const witaMs = Date.now() + 8 * 60 * 60 * 1000 + offsetDays * 24 * 60 * 60 * 1000;
+    return new Date(witaMs).toISOString().split('T')[0];
+  };
+  const todayStr = getWitaDateStr(0);
   const [resDate, setResDate] = useState<string>(todayStr);
   const [resTime, setResTime] = useState<string>('18:00');
   const [resTimeSlot, setResTimeSlot] = useState<string>('18.00 – 21.00');
@@ -625,12 +629,12 @@ function ArunaPochaStyleContent() {
     }
   };
 
-  // Konfirmasi Reservasi Meja dari Tab Reservasi
+  // Konfirmasi Reservasi Meja dari Tab Reservasi (Validasi ketat Zona Waktu WITA / UTC+8)
   const isTimeSlotValid6Hours = (dateStr: string, slotStartHour: number): boolean => {
     if (!dateStr) return false;
-    const [y, m, d] = dateStr.split('-').map(Number);
-    const slotDt = new Date(y, m - 1, d, slotStartHour, 0, 0);
-    return slotDt.getTime() >= Date.now() + 6 * 60 * 60 * 1000;
+    const pad2 = (n: number) => String(n).padStart(2, '0');
+    const slotWitaMs = new Date(`${dateStr}T${pad2(slotStartHour)}:00:00+08:00`).getTime();
+    return slotWitaMs >= Date.now() + 6 * 60 * 60 * 1000;
   };
 
   const handleConfirmReservation = async () => {
@@ -1016,58 +1020,109 @@ function ArunaPochaStyleContent() {
                       type="date"
                       value={resDate}
                       min={todayStr}
-                      onChange={(e) => setResDate(e.target.value)}
+                      onChange={(e) => {
+                        const newDate = e.target.value;
+                        setResDate(newDate);
+                        const slots = [
+                          { label: '12.00 – 15.00', startHr: 12, val: '12:00' },
+                          { label: '15.00 – 18.00', startHr: 15, val: '15:00' },
+                          { label: '18.00 – 21.00', startHr: 18, val: '18:00' },
+                          { label: '21.00 – 00.00', startHr: 21, val: '21:00' },
+                        ];
+                        const firstValid = slots.find(s => isTimeSlotValid6Hours(newDate, s.startHr));
+                        if (firstValid) {
+                          setResTimeSlot(firstValid.label);
+                          setResTime(firstValid.val);
+                        }
+                      }}
                       className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-stone-900 font-medium focus:border-[#1b3728] focus:outline-none bg-white cursor-pointer"
                     />
                     <span className="text-[10px] text-stone-400 flex items-center gap-1 mt-1.5">
                       <Clock className="w-3 h-3" />
-                      Reservasi paling lambat 6 jam sebelum kedatangan.
+                      Reservasi paling lambat 6 jam sebelum kedatangan (Zona Waktu WITA).
                     </span>
                   </div>
 
-                  {/* Pilih Rentang Waktu (Validasi min 6 jam sebelum kedatangan) */}
-                  <div>
-                    <label className="block font-bold text-stone-800 mb-1.5">
-                      Pilih rentang waktu <span className="text-rose-500">*</span>
-                    </label>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      {[
-                        { label: '12.00 – 15.00', startHr: 12, val: '12:00' },
-                        { label: '15.00 – 18.00', startHr: 15, val: '15:00' },
-                        { label: '18.00 – 21.00', startHr: 18, val: '18:00' },
-                        { label: '21.00 – 00.00', startHr: 21, val: '21:00' },
-                      ].map((slot) => {
-                        const isValid = isTimeSlotValid6Hours(resDate, slot.startHr);
-                        const isSelected = resTimeSlot === slot.label;
-                        return (
-                          <button
-                            key={slot.label}
-                            type="button"
-                            disabled={!isValid}
-                            onClick={() => {
-                              setResTimeSlot(slot.label);
-                              setResTime(slot.val);
-                            }}
-                            className={`py-2.5 px-2 rounded-xl border text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 transition-all ${!isValid
-                              ? 'bg-stone-100 border-stone-200 text-stone-400 opacity-50 cursor-not-allowed'
-                              : isSelected
-                                ? 'bg-[#edf3ee] border-[#1b3728] text-[#1b3728] shadow-2xs cursor-pointer'
-                                : 'bg-white border-stone-200 text-stone-700 hover:border-stone-400 cursor-pointer'
-                              }`}
-                            title={!isValid ? 'Minimal 6 jam sebelum kedatangan' : slot.label}
-                          >
-                            <div className="flex items-center gap-1">
-                              <Clock className="w-3 h-3" />
-                              <span>{slot.label}</span>
-                            </div>
-                            {!isValid && (
-                              <span className="text-[9px] text-rose-500 font-semibold">Min. 6 jam</span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+                  {/* Pilih Rentang Waktu (Validasi min 6 jam sebelum kedatangan WITA) */}
+                  {(() => {
+                    const timeSlots = [
+                      { label: '12.00 – 15.00', startHr: 12, val: '12:00' },
+                      { label: '15.00 – 18.00', startHr: 15, val: '15:00' },
+                      { label: '18.00 – 21.00', startHr: 18, val: '18:00' },
+                      { label: '21.00 – 00.00', startHr: 21, val: '21:00' },
+                    ];
+                    const hasAnyValidSlot = timeSlots.some(s => isTimeSlotValid6Hours(resDate, s.startHr));
+                    const witaNowStr = new Date().toLocaleTimeString('id-ID', {
+                      timeZone: 'Asia/Makassar',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      hour12: false,
+                    }).replace(':', '.');
+
+                    return (
+                      <div>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <label className="block font-bold text-stone-800">
+                            Pilih rentang waktu <span className="text-rose-500">*</span>
+                          </label>
+                          <span className="text-[10px] font-mono font-bold text-stone-400">
+                            Sekarang: {witaNowStr} WITA
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                          {timeSlots.map((slot) => {
+                            const isValid = isTimeSlotValid6Hours(resDate, slot.startHr);
+                            const isSelected = resTimeSlot === slot.label && isValid;
+                            return (
+                              <button
+                                key={slot.label}
+                                type="button"
+                                disabled={!isValid}
+                                onClick={() => {
+                                  setResTimeSlot(slot.label);
+                                  setResTime(slot.val);
+                                }}
+                                className={`py-2.5 px-2 rounded-xl border text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 transition-all ${!isValid
+                                  ? 'bg-stone-100 border-stone-200 text-stone-400 opacity-50 cursor-not-allowed'
+                                  : isSelected
+                                    ? 'bg-[#edf3ee] border-[#1b3728] text-[#1b3728] shadow-2xs cursor-pointer'
+                                    : 'bg-white border-stone-200 text-stone-700 hover:border-stone-400 cursor-pointer'
+                                  }`}
+                                title={!isValid ? 'Minimal 6 jam sebelum kedatangan (WITA)' : slot.label}
+                              >
+                                <div className="flex items-center gap-1">
+                                  <Clock className="w-3 h-3" />
+                                  <span>{slot.label}</span>
+                                </div>
+                                {!isValid && (
+                                  <span className="text-[9px] text-rose-500 font-semibold">Min. 6 jam</span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {!hasAnyValidSlot && (
+                          <div className="mt-2.5 p-3 rounded-xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-amber-900">
+                            <span className="font-medium">
+                              Sudah lewat batas H-6 jam untuk hari ini ({witaNowStr} WITA). Silakan pilih tanggal besok.
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const tomorrow = getWitaDateStr(1);
+                                setResDate(tomorrow);
+                                setResTimeSlot('12.00 – 15.00');
+                                setResTime('12:00');
+                              }}
+                              className="px-3 py-1.5 rounded-lg bg-[#1b3728] hover:bg-[#152c20] text-white font-bold shrink-0 cursor-pointer transition-colors"
+                            >
+                              Pilih Besok
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   {/* Pilih Lantai */}
                   <div>
