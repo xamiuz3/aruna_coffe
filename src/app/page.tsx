@@ -1464,9 +1464,14 @@ function ArunaPochaStyleContent() {
                         <Clock className="w-5 h-5 stroke-[1.75]" />
                       </div>
                       <div className="space-y-0.5">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 block">
-                          JAM OPERASIONAL
-                        </span>
+                        <div className="flex items-center gap-2.5">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 block">
+                            JAM OPERASIONAL
+                          </span>
+                          <span className="md:hidden inline-flex items-center px-2 py-0.5 rounded-full bg-[#dce7de] text-[#1e5631] text-[10px] font-semibold border border-[#cfe0d2]">
+                            Buka sekarang
+                          </span>
+                        </div>
                         <p className="text-xs sm:text-sm font-semibold text-stone-800">
                           Weekdays 09.00 – 01.00
                         </p>
@@ -1495,10 +1500,9 @@ function ArunaPochaStyleContent() {
                     </div>
                   </div>
 
-                  {/* Status Pill: Buka Sekarang */}
-                  <div className="self-start md:self-center">
-                    <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#dce7de] text-[#1e5631] text-xs font-semibold shadow-2xs border border-[#cfe0d2]">
-                      <span className="w-2 h-2 rounded-full bg-[#1e5631]" />
+                  {/* Status Pill: Buka Sekarang (Desktop only) */}
+                  <div className="hidden md:block self-center">
+                    <div className="inline-flex items-center px-4 py-2 rounded-full bg-[#dce7de] text-[#1e5631] text-xs font-semibold shadow-2xs border border-[#cfe0d2]">
                       <span>Buka sekarang</span>
                     </div>
                   </div>
