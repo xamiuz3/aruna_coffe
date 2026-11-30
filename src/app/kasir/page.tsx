@@ -354,14 +354,14 @@ export default function KasirDashboard() {
           </div>
         )}
 
-        <main className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl w-full mx-auto">
+        <main className="p-3 sm:p-5 lg:p-5 xl:p-8 space-y-4 sm:space-y-5 lg:space-y-6 max-w-7xl w-full mx-auto">
           {/* Header Bar (Figma Screenshot 5) */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-1 sm:pb-2">
             <div>
               <span className="text-[10px] font-mono font-bold tracking-widest uppercase text-stone-400 block">
                 {activeShiftName.toUpperCase()} · {shiftHours}
               </span>
-              <h1 className="text-2xl sm:text-3xl font-serif font-bold text-stone-900 tracking-tight">
+              <h1 className="text-xl sm:text-2xl lg:text-3xl font-serif font-bold text-stone-900 tracking-tight">
                 Pesanan & Reservasi
               </h1>
             </div>
@@ -396,7 +396,7 @@ export default function KasirDashboard() {
           {/* ======================================================== */}
           {/* 1. TOP STATS 4 KARTU (EXACT FIGMA SCREENSHOT 5)           */}
           {/* ======================================================== */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5 xl:gap-4">
             {/* 1. Pesanan Baru */}
             <div className="bg-white rounded-2xl p-4 border border-stone-200/90 shadow-2xs flex items-center justify-between">
               <div>

@@ -234,10 +234,10 @@ export default function AdminOwnerDashboard() {
       <AdminSidebar currentPath="/kasir/owner" />
 
       <div className="flex-1 flex flex-col min-w-0 w-full">
-        <main className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl w-full mx-auto">
+        <main className="p-3 sm:p-5 lg:p-5 xl:p-8 space-y-4 sm:space-y-5 lg:space-y-6 max-w-7xl w-full mx-auto">
           
           {/* Top Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-stone-200/80">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-1 sm:pb-2 border-b border-stone-200/80">
             <div>
               <div className="flex items-center gap-2 mb-1">
                 <span className="px-2.5 py-0.5 rounded-full bg-[#1b3728] text-emerald-300 text-[10px] font-black uppercase tracking-widest inline-flex items-center gap-1">
@@ -246,7 +246,7 @@ export default function AdminOwnerDashboard() {
                 </span>
                 <span className="text-xs text-stone-400 font-medium">Laporan Eksekutif & Analitik Bisnis</span>
               </div>
-              <h1 className="text-2xl sm:text-3xl font-serif font-bold text-stone-900 tracking-tight">
+              <h1 className="text-xl sm:text-2xl lg:text-3xl font-serif font-bold text-stone-900 tracking-tight">
                 Ringkasan Bisnis & Laporan Transaksi
               </h1>
             </div>
@@ -255,7 +255,7 @@ export default function AdminOwnerDashboard() {
               <button
                 type="button"
                 onClick={handleExportExcel}
-                className="px-4 py-2.5 rounded-2xl bg-[#1b3728] hover:bg-[#152c20] text-white text-xs font-bold shadow-xs flex items-center gap-2 cursor-pointer transition-all active:scale-95"
+                className="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-2xl bg-[#1b3728] hover:bg-[#152c20] text-white text-xs font-bold shadow-xs flex items-center gap-2 cursor-pointer transition-all active:scale-95 shrink-0"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Export Laporan (Excel/CSV)</span>
@@ -264,9 +264,9 @@ export default function AdminOwnerDashboard() {
           </div>
 
           {/* 3 REVENUE STAT CARDS WITH % CHANGES (PRD SPECIFICATION) */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4 xl:gap-5">
             {/* 1. Pendapatan Hari Ini */}
-            <div className="bg-white rounded-3xl p-6 border border-stone-200/90 shadow-2xs space-y-3">
+            <div className="bg-white rounded-3xl p-4.5 sm:p-5 xl:p-6 border border-stone-200/90 shadow-2xs space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-stone-500 uppercase tracking-wider">
                   Pendapatan Hari Ini
@@ -279,7 +279,7 @@ export default function AdminOwnerDashboard() {
                 </span>
               </div>
               <div>
-                <span className="text-3xl font-serif font-black text-stone-900 block tracking-tight">
+                <span className="text-2xl xl:text-3xl font-serif font-black text-stone-900 block tracking-tight">
                   Rp {todayRevenue.toLocaleString('id-ID')}
                 </span>
                 <span className="text-[11px] text-stone-400 font-medium block mt-1">
@@ -289,7 +289,7 @@ export default function AdminOwnerDashboard() {
             </div>
 
             {/* 2. Pendapatan Minggu Ini */}
-            <div className="bg-white rounded-3xl p-6 border border-stone-200/90 shadow-2xs space-y-3">
+            <div className="bg-white rounded-3xl p-4.5 sm:p-5 xl:p-6 border border-stone-200/90 shadow-2xs space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-stone-500 uppercase tracking-wider">
                   Pendapatan Minggu Ini
@@ -302,7 +302,7 @@ export default function AdminOwnerDashboard() {
                 </span>
               </div>
               <div>
-                <span className="text-3xl font-serif font-black text-stone-900 block tracking-tight">
+                <span className="text-2xl xl:text-3xl font-serif font-black text-stone-900 block tracking-tight">
                   Rp {weekRevenue.toLocaleString('id-ID')}
                 </span>
                 <span className="text-[11px] text-stone-400 font-medium block mt-1">
@@ -312,7 +312,7 @@ export default function AdminOwnerDashboard() {
             </div>
 
             {/* 3. Pendapatan Bulan Ini */}
-            <div className="bg-white rounded-3xl p-6 border border-stone-200/90 shadow-2xs space-y-3">
+            <div className="bg-white rounded-3xl p-4.5 sm:p-5 xl:p-6 border border-stone-200/90 shadow-2xs space-y-3 sm:col-span-2 lg:col-span-1">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-stone-500 uppercase tracking-wider">
                   Pendapatan Bulan Ini
@@ -322,7 +322,7 @@ export default function AdminOwnerDashboard() {
                 </span>
               </div>
               <div>
-                <span className="text-3xl font-serif font-black text-[#1b3728] block tracking-tight">
+                <span className="text-2xl xl:text-3xl font-serif font-black text-[#1b3728] block tracking-tight">
                   Rp {monthRevenue.toLocaleString('id-ID')}
                 </span>
                 <span className="text-[11px] text-stone-400 font-medium block mt-1">
@@ -333,10 +333,10 @@ export default function AdminOwnerDashboard() {
           </div>
 
           {/* CHARTS & BREAKDOWN SECTION */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 lg:gap-6">
             
             {/* 7-Day Revenue Trend Chart */}
-            <div className="lg:col-span-8 bg-white rounded-3xl border border-stone-200/90 shadow-2xs p-6 space-y-5">
+            <div className="xl:col-span-8 bg-white rounded-3xl border border-stone-200/90 shadow-2xs p-4.5 sm:p-5 xl:p-6 space-y-5">
               <div className="flex items-center justify-between border-b border-stone-150 pb-3">
                 <div>
                   <h3 className="text-lg font-serif font-bold text-stone-900 tracking-tight">
@@ -373,7 +373,7 @@ export default function AdminOwnerDashboard() {
             </div>
 
             {/* Payment Method Breakdown Donut */}
-            <div className="lg:col-span-4 bg-white rounded-3xl border border-stone-200/90 shadow-2xs p-6 space-y-5 flex flex-col justify-between">
+            <div className="xl:col-span-4 bg-white rounded-3xl border border-stone-200/90 shadow-2xs p-4.5 sm:p-5 xl:p-6 space-y-5 flex flex-col justify-between">
               <div>
                 <h3 className="text-lg font-serif font-bold text-stone-900 tracking-tight">
                   Metode Pembayaran

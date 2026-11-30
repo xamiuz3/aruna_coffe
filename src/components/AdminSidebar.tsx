@@ -302,18 +302,18 @@ export function AdminSidebar({
       {/* ======================================================== */}
       {/* 3. DESKTOP SIDEBAR (EXACT MATCH FIGMA / CANVA MOCKUP)     */}
       {/* ======================================================== */}
-      <aside className="hidden lg:flex flex-col justify-between shrink-0 z-40 bg-[#162a1f] text-stone-200 border-r border-stone-800/80 w-64 lg:h-screen lg:sticky lg:top-0 print:hidden select-none">
-        <div className="flex flex-col flex-1 p-5 space-y-6 overflow-y-auto no-scrollbar">
+      <aside className="hidden lg:flex flex-col justify-between shrink-0 z-40 bg-[#162a1f] text-stone-200 border-r border-stone-800/80 w-56 xl:w-64 lg:h-screen lg:sticky lg:top-0 print:hidden select-none">
+        <div className="flex flex-col flex-1 p-4 xl:p-5 space-y-4 xl:space-y-6 overflow-y-auto no-scrollbar">
           {/* Header & Logo */}
-          <Link href="/" className="flex items-center gap-3 pt-1 group">
-            <div className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center text-white/90 shrink-0 bg-white/5 shadow-xs">
-              <Coffee className="w-5 h-5 stroke-[1.8]" />
+          <Link href="/" className="flex items-center gap-2.5 xl:gap-3 pt-1 group">
+            <div className="w-9 h-9 xl:w-10 xl:h-10 rounded-full border border-white/20 flex items-center justify-center text-white/90 shrink-0 bg-white/5 shadow-xs">
+              <Coffee className="w-4 h-4 xl:w-5 xl:h-5 stroke-[1.8]" />
             </div>
             <div>
-              <span className="font-serif font-black text-sm text-white tracking-widest uppercase block leading-tight">
+              <span className="font-serif font-black text-xs xl:text-sm text-white tracking-widest uppercase block leading-tight">
                 ARUNA
               </span>
-              <span className="text-[9px] font-sans text-stone-400 tracking-widest block uppercase font-medium mt-0.5">
+              <span className="text-[8px] xl:text-[9px] font-sans text-stone-400 tracking-widest block uppercase font-medium mt-0.5">
                 CAFE & SPACE
               </span>
             </div>
@@ -436,14 +436,14 @@ export function AdminSidebar({
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`flex items-center gap-3 px-3.5 py-3 rounded-xl transition-all ${
+                    className={`flex items-center gap-2.5 xl:gap-3 px-3 xl:px-3.5 py-2.5 xl:py-3 rounded-xl transition-all ${
                       isActive
                         ? 'border border-white/15 bg-white/10 text-white font-bold shadow-xs'
                         : 'text-stone-400 hover:text-white hover:bg-white/5 font-medium'
                     }`}
                   >
                     <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-stone-400'}`} />
-                    <span className="flex-1 truncate">{item.title}</span>
+                    <span className="flex-1 truncate text-xs">{item.title}</span>
                     {item.badge !== null && item.badge !== undefined && (
                       <span className={`text-[10px] font-black px-1.5 py-0.2 rounded-full ${item.badgeColor || 'bg-stone-700 text-white'}`}>
                         {item.badge}

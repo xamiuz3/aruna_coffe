@@ -373,14 +373,14 @@ export default function TableQRGeneratorPage() {
           </div>
         )}
 
-        <main className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl w-full mx-auto">
+        <main className="p-3 sm:p-5 lg:p-5 xl:p-8 space-y-4 lg:space-y-6 max-w-7xl w-full mx-auto">
           {/* Header Denah & QR Meja (Exact Figma / Canva Screenshot) */}
-          <div className="print:hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2">
+          <div className="print:hidden flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-1">
             <div>
               <span className="text-[10px] font-mono font-bold tracking-widest uppercase text-stone-400 block">
                 {activeShiftName.toUpperCase()} · {shiftHours}
               </span>
-              <h1 className="text-2xl sm:text-3xl font-serif font-bold text-stone-900 tracking-tight">
+              <h1 className="text-xl sm:text-2xl lg:text-3xl font-serif font-bold text-stone-900 tracking-tight">
                 Denah & QR Meja
               </h1>
             </div>
@@ -412,7 +412,7 @@ export default function TableQRGeneratorPage() {
           </div>
 
           {/* MAIN DENAH CARD (EXACT FIGMA / CANVA SCREENSHOT) */}
-          <div className="print:hidden bg-white rounded-3xl border border-stone-200/90 shadow-2xs p-6 space-y-6">
+          <div className="print:hidden bg-white rounded-3xl border border-stone-200/90 shadow-2xs p-4 sm:p-5 lg:p-5 xl:p-6 space-y-4 sm:space-y-5 lg:space-y-6">
             
             {/* Top row: Title, Subtitle, Legend, Cetak QR Button */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-stone-150 pb-5">
@@ -601,7 +601,7 @@ export default function TableQRGeneratorPage() {
                       </button>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 sm:gap-3.5">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-7 gap-2.5 sm:gap-3">
                       {displayTables.map((tbl) => {
                         const activeOrder = activeTodayOrders.find(
                           o => isSameTableName(o.table_number, tbl.table_number)
@@ -615,7 +615,7 @@ export default function TableQRGeneratorPage() {
                           <div
                             key={tbl.id}
                             onClick={() => setSelectedTableNum(tbl.table_number)}
-                            className={`rounded-2xl p-3.5 flex flex-col items-center justify-center text-center transition-all cursor-pointer relative ${
+                            className={`rounded-2xl p-2.5 sm:p-3 xl:p-3.5 flex flex-col items-center justify-center text-center transition-all cursor-pointer relative ${
                               isSelected
                                 ? 'ring-2 ring-[#1b3728] shadow-md scale-102 z-10'
                                 : 'hover:shadow-xs'
@@ -625,8 +625,8 @@ export default function TableQRGeneratorPage() {
                                 : 'bg-white border border-stone-200 text-stone-700 hover:border-stone-300'
                             }`}
                           >
-                            <UtensilsCrossed className={`w-5 h-5 mb-1.5 ${isOccupied ? 'text-[#1b3728]' : 'text-stone-400'}`} />
-                            <span className="text-xs font-bold block leading-tight">
+                            <UtensilsCrossed className={`w-4 h-4 sm:w-5 sm:h-5 mb-1 ${isOccupied ? 'text-[#1b3728]' : 'text-stone-400'}`} />
+                            <span className="text-xs sm:text-xs font-bold block leading-tight">
                               {tbl.table_number}
                             </span>
                             <span className="text-[10px] text-stone-500 font-medium mt-0.5 flex items-center justify-center gap-1">
@@ -649,7 +649,7 @@ export default function TableQRGeneratorPage() {
                   )}
 
                   {/* Bottom Selected Table Preview Drawer (Figma Screenshot 6) */}
-                  <div className="bg-stone-50 border border-stone-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in duration-200">
+                  <div className="bg-stone-50 border border-stone-200 rounded-2xl p-3.5 sm:p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 animate-in fade-in duration-200">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <h3 className="text-sm font-bold text-stone-900 leading-tight">
