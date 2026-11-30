@@ -808,7 +808,16 @@ function ArunaPochaStyleContent() {
             </nav>
 
             {/* Actions: Akses Staf, Table, Cart */}
-            <div className="flex items-center gap-2 sm:gap-4 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+              {/* Tanda Buka Sekarang di Header Atas */}
+              <div
+                className="inline-flex items-center gap-1.5 px-2 sm:px-3 py-1 rounded-full bg-[#dce7de] text-[#1e5631] text-[10px] sm:text-xs font-bold border border-[#cfe0d2] select-none shrink-0"
+                title="Status: Aruna Cafe Sedang Buka"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-[#1e5631]" />
+                <span>Buka sekarang</span>
+              </div>
+
               {/* Instagram link */}
               <a
                 href="https://www.instagram.com/arunacafe.smd?jplx=aDI2aXMzZWlyd2Rt"
@@ -1464,14 +1473,9 @@ function ArunaPochaStyleContent() {
                         <Clock className="w-5 h-5 stroke-[1.75]" />
                       </div>
                       <div className="space-y-0.5">
-                        <div className="flex items-center gap-2.5">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 block">
-                            JAM OPERASIONAL
-                          </span>
-                          <span className="md:hidden inline-flex items-center px-2 py-0.5 rounded-full bg-[#dce7de] text-[#1e5631] text-[10px] font-semibold border border-[#cfe0d2]">
-                            Buka sekarang
-                          </span>
-                        </div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 block">
+                          JAM OPERASIONAL
+                        </span>
                         <p className="text-xs sm:text-sm font-semibold text-stone-800">
                           Weekdays 09.00 – 01.00
                         </p>
@@ -1497,13 +1501,6 @@ function ArunaPochaStyleContent() {
                           Samarinda Seberang
                         </p>
                       </div>
-                    </div>
-                  </div>
-
-                  {/* Status Pill: Buka Sekarang (Desktop only) */}
-                  <div className="hidden md:block self-center">
-                    <div className="inline-flex items-center px-4 py-2 rounded-full bg-[#dce7de] text-[#1e5631] text-xs font-semibold shadow-2xs border border-[#cfe0d2]">
-                      <span>Buka sekarang</span>
                     </div>
                   </div>
 
