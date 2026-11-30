@@ -649,8 +649,8 @@ export default function TableQRGeneratorPage() {
                   )}
 
                   {/* Bottom Selected Table Preview Drawer (Figma Screenshot 6) */}
-                  <div className="bg-stone-50 border border-stone-200 rounded-2xl p-3.5 sm:p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 animate-in fade-in duration-200">
-                    <div className="space-y-1">
+                  <div className="bg-stone-50 border border-stone-200 rounded-2xl p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 animate-in fade-in duration-200 shadow-2xs">
+                    <div className="space-y-1 min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <h3 className="text-sm font-bold text-stone-900 leading-tight">
                           {selectedTableNum}
@@ -709,13 +709,13 @@ export default function TableQRGeneratorPage() {
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 shrink-0">
                       {selectedActiveOrder ? (
                         <>
                           <button
                             type="button"
                             onClick={() => setActiveOrderModal(selectedActiveOrder)}
-                            className="px-4 py-2 rounded-xl bg-white hover:bg-stone-100 border border-stone-300 text-stone-800 text-xs font-bold shadow-2xs flex items-center gap-1.5 cursor-pointer transition-colors"
+                            className="px-3.5 sm:px-4 py-2 rounded-xl bg-white hover:bg-stone-100 border border-stone-300 text-stone-800 text-xs font-bold shadow-2xs flex items-center gap-1.5 cursor-pointer transition-colors"
                           >
                             <span>Lihat rincian</span>
                             <ChevronRight className="w-3.5 h-3.5" />
@@ -724,7 +724,7 @@ export default function TableQRGeneratorPage() {
                             type="button"
                             disabled={isSubmitting}
                             onClick={() => handleClearTable(selectedTableNum, selectedActiveOrder)}
-                            className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95 disabled:opacity-50"
+                            className="px-3.5 sm:px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95 disabled:opacity-50"
                           >
                             <Check className="w-3.5 h-3.5" />
                             <span>Kosongkan Meja</span>
@@ -736,7 +736,7 @@ export default function TableQRGeneratorPage() {
                             type="button"
                             disabled={isSubmitting}
                             onClick={() => handleClearTable(selectedTableNum, null)}
-                            className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95 disabled:opacity-50"
+                            className="px-3.5 sm:px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95 disabled:opacity-50"
                           >
                             <Check className="w-3.5 h-3.5" />
                             <span>Kosongkan Meja</span>
@@ -759,7 +759,7 @@ export default function TableQRGeneratorPage() {
                             type="button"
                             disabled={isSubmitting}
                             onClick={() => handleOccupyTable(selectedTableNum)}
-                            className="px-3.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold border border-stone-300 flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                            className="px-3 sm:px-3.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold border border-stone-300 flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
                           >
                             <Users className="w-3.5 h-3.5" />
                             <span>Tandai Terisi (Walk-in)</span>
@@ -770,10 +770,10 @@ export default function TableQRGeneratorPage() {
                               const tblObj = tables.find(t => isSameTableName(t.table_number, selectedTableNum)) || selectedTableObj;
                               if (tblObj) handlePrintSingle(tblObj);
                             }}
-                            className="px-4 py-2 rounded-xl bg-[#1b3728] hover:bg-[#152c20] text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
+                            className="px-3.5 sm:px-4 py-2 rounded-xl bg-[#1b3728] hover:bg-[#152c20] text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
                           >
                             <QrCode className="w-3.5 h-3.5" />
-                            <span>Cetak QR {selectedTableNum}</span>
+                            <span>Cetak QR</span>
                           </button>
                         </>
                       )}
@@ -786,7 +786,7 @@ export default function TableQRGeneratorPage() {
                           const tblToDel = tables.find(t => t.table_number.toLowerCase() === selectedTableNum.toLowerCase()) || selectedTableObj;
                           if (tblToDel) setDeletingTable(tblToDel);
                         }}
-                        className="p-2 rounded-xl text-stone-400 hover:text-rose-600 hover:bg-rose-50 border border-stone-200 hover:border-rose-200 transition-colors cursor-pointer disabled:opacity-50"
+                        className="p-2 sm:p-2.5 rounded-xl text-stone-400 hover:text-rose-600 hover:bg-rose-50 border border-stone-200 hover:border-rose-200 transition-colors cursor-pointer disabled:opacity-50 shrink-0"
                         title={`Hapus ${selectedTableNum}`}
                       >
                         <Trash2 className="w-4 h-4" />
