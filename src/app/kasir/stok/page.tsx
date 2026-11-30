@@ -604,24 +604,24 @@ export default function StokManagementPage() {
 
       {/* 2. MAIN CONTENT AREA */}
       <div className="flex-1 flex flex-col min-w-0 w-full">
-        <main className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl w-full mx-auto">
+        <main className="p-3 sm:p-5 lg:p-5 xl:p-8 space-y-4 sm:space-y-5 lg:space-y-6 max-w-7xl w-full mx-auto">
 
           {/* Header & Aksi Cepat Tambah (Figma Style) */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-2">
-            <div>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-1 sm:pb-2">
+            <div className="min-w-0">
               <span className="text-[10px] font-mono font-bold tracking-widest uppercase text-stone-400 block">
                 INVENTORI & RESEP · ARUNA CAFE
               </span>
-              <h1 className="text-2xl sm:text-3xl font-serif font-bold text-stone-900 tracking-tight">
+              <h1 className="text-xl sm:text-2xl xl:text-3xl font-serif font-bold text-stone-900 tracking-tight">
                 Stok Dessert & Bahan Baku
               </h1>
             </div>
 
-            <div className="flex items-center gap-2.5 flex-wrap">
+            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setIsAddMaterialOpen(true)}
-                className="px-3.5 py-2 rounded-xl bg-white hover:bg-stone-50 border border-stone-300 text-stone-800 text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                className="px-3 sm:px-3.5 py-2 rounded-xl bg-white hover:bg-stone-50 border border-stone-300 text-stone-800 text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer shrink-0"
               >
                 <Plus className="w-3.5 h-3.5 text-[#c87a58]" />
                 <span>Tambah Bahan Baku</span>
@@ -637,7 +637,7 @@ export default function StokManagementPage() {
                   }
                   setIsAddMenuOpen(true);
                 }}
-                className="px-3.5 py-2 rounded-xl bg-[#c87a58] hover:bg-[#b86948] text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                className="px-3 sm:px-3.5 py-2 rounded-xl bg-[#c87a58] hover:bg-[#b86948] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Tambah Menu & Resep</span>
@@ -645,7 +645,7 @@ export default function StokManagementPage() {
 
               <button
                 onClick={() => loadData(true)}
-                className="p-2 rounded-xl bg-white hover:bg-stone-50 border border-stone-200 text-stone-700 text-xs font-bold flex items-center shadow-xs cursor-pointer"
+                className="p-2 sm:p-2.5 rounded-xl bg-white hover:bg-stone-50 border border-stone-300 text-stone-700 text-xs font-bold flex items-center justify-center shadow-xs cursor-pointer shrink-0"
                 title="Refresh Data"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
