@@ -1159,29 +1159,79 @@ export default function KasirDashboard() {
             </div>
 
             <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto text-xs text-stone-800">
-              <div className="grid grid-cols-2 gap-3 p-3 bg-stone-50 rounded-xl border border-stone-200">
-                <div>
-                  <span className="text-[10px] text-stone-400 uppercase font-bold block">Pemesan</span>
-                  <strong className="text-stone-900">{detailOrder.customer_name}</strong>
-                  <p className="text-stone-500 font-mono text-[11px]">{detailOrder.customer_phone || '-'}</p>
-                </div>
-                <div>
-                  <span className="text-[10px] text-stone-400 uppercase font-bold block">Waktu / Jadwal</span>
-                  <strong className="text-stone-900">
-                    {detailOrder.order_type === 'reservation'
-                      ? `${detailOrder.reservation_date || 'Hari ini'} (${detailOrder.guest_count} Tamu)`
-                      : formatWitaTime(detailOrder.created_at) + ' WITA'}
-                  </strong>
-                  <p className="text-stone-500 text-[11px]">Metode: {detailOrder.payment_method === 'qris' ? 'QRIS BRI' : 'Kasir'}</p>
-                </div>
-              </div>
+              {(() => {
+                const rawNotes = detailOrder.notes || '';
+                const areaMatch = rawNotes.match(/^Area:\s*([^(\[]+?)(?:\s*\(([^)]+)\))?(?:\s*\[Opsi cadangan:\s*([^\]]+)\])?(?:\.\s*Catatan:\s*([\s\S]*))?$/i);
+                const parsedArea = areaMatch ? areaMatch[1]?.trim() : null;
+                const parsedSlot = areaMatch ? areaMatch[2]?.trim() : null;
+                const parsedBackup = areaMatch ? areaMatch[3]?.trim() : null;
+                const pureNote = areaMatch ? (areaMatch[4]?.trim() || '') : rawNotes.trim();
 
-              {detailOrder.notes && (
-                <div className="p-3 bg-amber-50/70 border border-amber-200/60 rounded-xl text-amber-900">
-                  <span className="font-bold text-[10px] uppercase block text-amber-800">Catatan Khusus:</span>
-                  <p className="italic text-[11px] mt-0.5">&quot;{detailOrder.notes}&quot;</p>
-                </div>
-              )}
+                let formattedSchedule = formatWitaTime(detailOrder.created_at) + ' WITA';
+                if (detailOrder.order_type === 'reservation') {
+                  const resRaw = detailOrder.reservation_date || '';
+                  const datePart = resRaw.slice(0, 10);
+                  let dateLabel = 'Hari ini';
+                  if (/^\d{4}-\d{2}-\d{2}$/.test(datePart)) {
+                    const [y, m, d] = datePart.split('-').map(Number);
+                    const dt = new Date(Date.UTC(y, m - 1, d));
+                    dateLabel = new Intl.DateTimeFormat('id-ID', {
+                      weekday: 'short',
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                      timeZone: 'UTC',
+                    }).format(dt);
+                  }
+                  const timeLabel = parsedSlot
+                    ? `${parsedSlot} WITA`
+                    : resRaw.includes('T')
+                    ? `${resRaw.slice(11, 16).replace(':', '.')} WITA`
+                    : '';
+                  formattedSchedule = `${dateLabel}${timeLabel ? ` · ${timeLabel}` : ''} (${detailOrder.guest_count} Tamu)`;
+                }
+
+                return (
+                  <>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 bg-stone-50 rounded-xl border border-stone-200">
+                      <div>
+                        <span className="text-[10px] text-stone-400 uppercase font-bold block">Pemesan</span>
+                        <strong className="text-stone-900">{detailOrder.customer_name}</strong>
+                        <p className="text-stone-500 font-mono text-[11px]">{detailOrder.customer_phone || '-'}</p>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-stone-400 uppercase font-bold block">Waktu / Jadwal</span>
+                        <strong className="text-stone-900">{formattedSchedule}</strong>
+                        <p className="text-stone-500 text-[11px]">Metode: {detailOrder.payment_method === 'qris' ? 'QRIS BRI' : 'Kasir'}</p>
+                      </div>
+                    </div>
+
+                    {(parsedArea || parsedSlot || parsedBackup) && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 bg-[#f4f7f5] border border-[#dce7de] rounded-xl text-[#1b3728]">
+                        <div>
+                          <span className="text-[10px] text-[#1b3728]/70 uppercase font-bold block">Area & Jam Sesi</span>
+                          <strong className="text-xs text-[#1b3728]">
+                            {parsedArea || detailOrder.table_number}{parsedSlot ? ` (${parsedSlot} WITA)` : ''}
+                          </strong>
+                        </div>
+                        {parsedBackup && (
+                          <div>
+                            <span className="text-[10px] text-[#1b3728]/70 uppercase font-bold block">Opsi Cadangan</span>
+                            <strong className="text-xs text-[#1b3728]">{parsedBackup}</strong>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {pureNote && (
+                      <div className="p-3 bg-amber-50/70 border border-amber-200/60 rounded-xl text-amber-900">
+                        <span className="font-bold text-[10px] uppercase block text-amber-800">Catatan Khusus:</span>
+                        <p className="italic text-[11px] mt-0.5">&quot;{pureNote}&quot;</p>
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
 
               <div>
                 <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider block mb-2">
