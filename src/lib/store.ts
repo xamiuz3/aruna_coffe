@@ -784,6 +784,28 @@ export const CafeStore = {
       return memoryCacheOrders.data;
     }
 
+    // Prioritaskan /api/orders (server-side dengan service_role) agar tidak terblokir RLS anon
+    if (typeof window !== 'undefined') {
+      try {
+        const res = await fetch('/api/orders', { cache: 'no-store' });
+        if (res.ok) {
+          const json = await res.json();
+          if (json?.success && Array.isArray(json.orders)) {
+            const list = (json.orders as Order[]).map(o =>
+              !o.shift ? { ...o, shift: getWitaShift(o.created_at) } : o
+            );
+            memoryCacheOrders = { data: list, timestamp: now };
+            setStorageSilent(STORAGE_KEY_ORDERS, list);
+            return list;
+          }
+        } else if (res.status === 401) {
+          return [];
+        }
+      } catch (err) {
+        console.warn('GET /api/orders error:', err);
+      }
+    }
+
     if (isSupabaseConfigured && supabase) {
       try {
         const { data, error } = await supabase
@@ -791,7 +813,7 @@ export const CafeStore = {
           .select('*, items:order_items(*)')
           .order('created_at', { ascending: false })
           .limit(100);
-        if (!error && data) {
+        if (!error && data && data.length > 0) {
           const list = (data as Order[]).map(o => {
             if (!o.shift) {
               return { ...o, shift: getWitaShift(o.created_at) };
@@ -805,26 +827,6 @@ export const CafeStore = {
       } catch (err) {
         console.warn('Supabase getOrders error:', err);
       }
-      // Jika Supabase client gagal (misal karena RLS), ambil dari /api/orders (server-side)
-      if (typeof window !== 'undefined') {
-        try {
-          const res = await fetch('/api/orders', { cache: 'no-store' });
-          if (res.ok) {
-            const json = await res.json();
-            if (json?.success && Array.isArray(json.orders)) {
-              const list = (json.orders as Order[]).map(o =>
-                !o.shift ? { ...o, shift: getWitaShift(o.created_at) } : o
-              );
-              memoryCacheOrders = { data: list, timestamp: now };
-              setStorageSilent(STORAGE_KEY_ORDERS, list);
-              return list;
-            }
-          }
-        } catch (err) {
-          console.warn('Fallback GET /api/orders error:', err);
-        }
-      }
-      // Jika masih gagal, gunakan cache terakhir
       if (memoryCacheOrders) return memoryCacheOrders.data;
       return getStorage<Order[]>(STORAGE_KEY_ORDERS, []);
     }
@@ -906,7 +908,13 @@ export const CafeStore = {
       await this.restoreStockForOrder(targetOrder, 'Pengembalian stok pesanan dihapus');
     }
 
-    if (isSupabaseConfigured && supabase) {
+    if (typeof window !== 'undefined') {
+      try {
+        await fetch(`/api/orders?id=${encodeURIComponent(orderId)}`, { method: 'DELETE' });
+      } catch (err) {
+        console.warn('DELETE /api/orders error:', err);
+      }
+    } else if (isSupabaseConfigured && supabase) {
       try {
         if (isUuid) {
           await supabase.from('order_items').delete().eq('order_id', orderId);
@@ -1291,7 +1299,17 @@ export const CafeStore = {
       return this.completeOrderAndDeductStock(orderId);
     }
 
-    if (isSupabaseConfigured && supabase) {
+    if (typeof window !== 'undefined') {
+      try {
+        await fetch('/api/orders', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: orderId, status: newStatus }),
+        });
+      } catch (err) {
+        console.warn('PATCH /api/orders status error:', err);
+      }
+    } else if (isSupabaseConfigured && supabase) {
       try {
         const isUuid = UUID_REGEX.test(orderId);
         await supabase
@@ -1399,7 +1417,17 @@ export const CafeStore = {
 
   // 6. TOGGLE CATAT KE MAJOO
   async toggleMajooRecorded(orderId: string, value: boolean): Promise<boolean> {
-    if (isSupabaseConfigured && supabase) {
+    if (typeof window !== 'undefined') {
+      try {
+        await fetch('/api/orders', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: orderId, majoo_recorded: value }),
+        });
+      } catch (err) {
+        console.warn('PATCH /api/orders majoo error:', err);
+      }
+    } else if (isSupabaseConfigured && supabase) {
       try {
         const isUuid = UUID_REGEX.test(orderId);
         await supabase
