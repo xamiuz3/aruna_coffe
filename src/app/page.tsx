@@ -2050,7 +2050,27 @@ function ArunaPochaStyleContent() {
                       </button>
                     </div>
 
-                    {/* Form Checkout */}
+                    {isResSelectingMenu ? (
+                      <div className="pt-2 space-y-3">
+                        <div className="p-3.5 rounded-2xl bg-[#edf3ee] border border-[#cfe0d2] text-[#1b3728] text-xs font-medium">
+                          Menu yang dipilih akan otomatis masuk ke pesanan <strong>Reservasi Ruang</strong> Anda.
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsCartDrawerOpen(false);
+                            setIsResSelectingMenu(false);
+                            setMainTab('reservation');
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          }}
+                          className="w-full py-3.5 rounded-xl bg-[#1b3728] hover:bg-[#152c20] text-white font-black text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer flex items-center justify-center gap-2"
+                        >
+                          <span>Simpan Menu &amp; Kembali ke Reservasi</span>
+                          <ArrowRight className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ) : (
+                    /* Form Checkout */
                     <form onSubmit={handleSubmitOrder} className="space-y-4 pt-2">
                       <div className="space-y-3 bg-stone-50 p-4 rounded-2xl border border-stone-200 text-xs">
                         <div>
@@ -2307,6 +2327,7 @@ function ArunaPochaStyleContent() {
                         </button>
                       </div>
                     </form>
+                    )}
                   </div>
                 )}
               </div>
