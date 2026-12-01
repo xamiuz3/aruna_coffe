@@ -349,7 +349,7 @@ function ArunaPochaStyleContent() {
     if (!item.is_available) return;
 
     // Wajib scan QR meja untuk order Dine-In (tidak boleh order jika hanya lihat menu)
-    if (!isForReservation && mainTab !== 'reservation' && !currentTable) {
+    if (!isForReservation && !isResSelectingMenu && mainTab !== 'reservation' && !currentTable) {
       setIsScanMejaModalOpen(true);
       return;
     }
