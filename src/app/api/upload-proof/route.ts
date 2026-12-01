@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabaseServer, isServerSupabaseConfigured } from '@/lib/supabase/server';
 
-const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024; // 2 MB max untuk hemat storage & egress
 const ALLOWED_MIME_TYPES: Record<string, string> = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
@@ -40,7 +40,7 @@ export async function POST(req: Request) {
     }
 
     if (file.size > MAX_FILE_SIZE_BYTES) {
-      return NextResponse.json({ error: 'Ukuran file maksimal 5 MB' }, { status: 413 });
+      return NextResponse.json({ error: 'Ukuran file maksimal 2 MB' }, { status: 413 });
     }
 
     const safeExt = ALLOWED_MIME_TYPES[file.type];
@@ -68,6 +68,7 @@ export async function POST(req: Request) {
         .from('payment_proofs')
         .upload(fileName, buffer, {
           contentType: file.type,
+          cacheControl: '31536000',
           upsert: false,
         });
 
@@ -80,14 +81,17 @@ export async function POST(req: Request) {
           url: publicUrlData.publicUrl,
         });
       }
+
+      return NextResponse.json(
+        { error: error?.message || 'Gagal mengunggah bukti ke storage server.' },
+        { status: 500 }
+      );
     }
 
-    const base64 = buffer.toString('base64');
-    const dataUrl = `data:${file.type};base64,${base64}`;
-
-    return NextResponse.json({
-      url: dataUrl,
-    });
+    return NextResponse.json(
+      { error: 'Storage server belum terkonfigurasi.' },
+      { status: 500 }
+    );
   } catch (error: unknown) {
     console.error('Upload error:', error);
     return NextResponse.json(
