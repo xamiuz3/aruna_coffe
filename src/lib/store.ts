@@ -1208,6 +1208,7 @@ export const CafeStore = {
       }
     }
 
+    let serverErrorMsg = '';
     if (!savedToServer && typeof window !== 'undefined') {
       try {
         const res = await fetch('/api/orders', {
@@ -1215,15 +1216,22 @@ export const CafeStore = {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(newOrder),
         });
-        if (res.ok) {
-          const json = await res.json();
+        const json = await res.json().catch(() => null);
+        if (res.ok && json?.success) {
+          savedToServer = true;
           if (json?.order?.id) {
             newOrder.id = json.order.id;
           }
+        } else {
+          serverErrorMsg = json?.error || `Server error (${res.status})`;
         }
       } catch (err) {
-        console.warn('Fallback POST /api/orders error:', err);
+        serverErrorMsg = err instanceof Error ? err.message : 'Gagal menghubungi server';
       }
+    }
+
+    if (!savedToServer) {
+      throw new Error(serverErrorMsg || 'Gagal menyimpan pesanan ke database server. Silakan coba lagi.');
     }
 
     // Potong stok bahan baku langsung saat menu dibeli (idempoten, aman dari double deduct saat completed)
