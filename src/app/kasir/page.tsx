@@ -754,11 +754,11 @@ export default function KasirDashboard() {
                             onChange={(e) => handleUpdateStatus(order.id, e.target.value as OrderStatus)}
                             className={`w-full appearance-none text-[11px] font-bold pl-3 pr-6 py-1.5 rounded-xl border cursor-pointer outline-none transition-colors ${getStatusPillStyle(order.status, isQris)}`}
                           >
-                            <option value="pending_payment">{isQris ? 'Cek QRIS ▾' : 'Pesanan baru ▾'}</option>
-                            <option value="confirmed">Terkonfirmasi ▾</option>
-                            <option value="processing">Diproses ▾</option>
-                            <option value="completed">Selesai ▾</option>
-                            <option value="cancelled">Dibatalkan ▾</option>
+                            <option value="pending_payment">{isQris ? 'Cek QRIS' : 'Pesanan baru'}</option>
+                            <option value="confirmed">Terkonfirmasi</option>
+                            <option value="processing">Diproses</option>
+                            <option value="completed">Selesai</option>
+                            <option value="cancelled">Dibatalkan</option>
                           </select>
                           <ChevronDown className="w-3.5 h-3.5 text-current opacity-60 absolute right-2 pointer-events-none" />
                         </div>
@@ -947,11 +947,11 @@ export default function KasirDashboard() {
                                 onChange={(e) => handleUpdateStatus(order.id, e.target.value as OrderStatus)}
                                 className={`appearance-none text-[11px] font-semibold pl-3 pr-6 py-1 rounded-full border cursor-pointer outline-none transition-colors ${getStatusPillStyle(order.status, isQris)}`}
                               >
-                                <option value="pending_payment">{isQris ? 'Cek QRIS ▾' : 'Pesanan baru ▾'}</option>
-                                <option value="confirmed">Terkonfirmasi ▾</option>
-                                <option value="processing">Diproses ▾</option>
-                                <option value="completed">Selesai ▾</option>
-                                <option value="cancelled">Dibatalkan ▾</option>
+                                <option value="pending_payment">{isQris ? 'Cek QRIS' : 'Pesanan baru'}</option>
+                                <option value="confirmed">Terkonfirmasi</option>
+                                <option value="processing">Diproses</option>
+                                <option value="completed">Selesai</option>
+                                <option value="cancelled">Dibatalkan</option>
                               </select>
                               <ChevronDown className="w-3 h-3 text-current opacity-60 absolute right-2 pointer-events-none" />
                             </div>
