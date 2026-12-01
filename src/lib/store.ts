@@ -780,7 +780,7 @@ export const CafeStore = {
   // 4. ORDERS
   async getOrders(forceRefresh = false): Promise<Order[]> {
     const now = Date.now();
-    if (!forceRefresh && memoryCacheOrders && (now - memoryCacheOrders.timestamp < 3500)) {
+    if (!forceRefresh && memoryCacheOrders && (now - memoryCacheOrders.timestamp < 15000)) {
       return memoryCacheOrders.data;
     }
 
@@ -790,7 +790,7 @@ export const CafeStore = {
           .from('orders')
           .select('*, items:order_items(*)')
           .order('created_at', { ascending: false })
-          .limit(250);
+          .limit(100);
         if (!error && data) {
           const list = (data as Order[]).map(o => {
             if (!o.shift) {

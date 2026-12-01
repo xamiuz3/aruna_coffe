@@ -159,7 +159,7 @@ export default function TableQRGeneratorPage() {
     });
     const pollInterval = setInterval(() => {
       if (!document.hidden) handleUpdate();
-    }, 12000);
+    }, 60000);
     window.addEventListener('arjuna_store_updated', handleUpdate);
     return () => {
       clearInterval(pollInterval);

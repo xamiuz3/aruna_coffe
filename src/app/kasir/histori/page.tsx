@@ -147,7 +147,7 @@ export default function HistoriPembayaranPage() {
     window.addEventListener('arjuna_admin_auth_changed', handleAuthChange);
     const pollInterval = setInterval(() => {
       if (!document.hidden) fetchOrders();
-    }, 12000);
+    }, 60000);
 
     return () => {
       clearInterval(pollInterval);

@@ -364,7 +364,7 @@ export default function StokManagementPage() {
     });
     const pollInterval = setInterval(() => {
       if (!document.hidden) refreshStockOnly();
-    }, 12000);
+    }, 60000);
     window.addEventListener('arjuna_store_updated', handleUpdate);
     return () => {
       clearInterval(pollInterval);
