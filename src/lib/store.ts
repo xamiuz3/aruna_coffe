@@ -869,6 +869,19 @@ export const CafeStore = {
   },
 
   async getOrderById(orderId: string): Promise<Order | null> {
+    if (typeof window !== 'undefined') {
+      try {
+        const res = await fetch(`/api/orders?id=${encodeURIComponent(orderId)}`, { cache: 'no-store' });
+        if (res.ok) {
+          const json = await res.json();
+          if (json?.success && json.order) {
+            return json.order as Order;
+          }
+        }
+      } catch (err) {
+        console.warn('getOrderById /api/orders error:', err);
+      }
+    }
     const orders = await this.getOrders(true);
     return orders.find(o => o.id === orderId || o.order_number === orderId) || null;
   },

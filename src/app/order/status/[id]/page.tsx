@@ -56,8 +56,8 @@ function OrderStatusContent() {
       }
     });
 
-    // Polling setiap 2 detik & listener update real-time
-    const interval = setInterval(fetchOrder, 2000);
+    // Polling setiap 10 detik & listener update real-time
+    const interval = setInterval(fetchOrder, 10000);
     const handleStoreUpdate = () => fetchOrder();
     window.addEventListener('arjuna_store_updated', handleStoreUpdate);
 
