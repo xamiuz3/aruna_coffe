@@ -805,7 +805,26 @@ export const CafeStore = {
       } catch (err) {
         console.warn('Supabase getOrders error:', err);
       }
-      // Jika Supabase aktif tetapi gagal sementara, gunakan cache terakhir tanpa inject mock data
+      // Jika Supabase client gagal (misal karena RLS), ambil dari /api/orders (server-side)
+      if (typeof window !== 'undefined') {
+        try {
+          const res = await fetch('/api/orders', { cache: 'no-store' });
+          if (res.ok) {
+            const json = await res.json();
+            if (json?.success && Array.isArray(json.orders)) {
+              const list = (json.orders as Order[]).map(o =>
+                !o.shift ? { ...o, shift: getWitaShift(o.created_at) } : o
+              );
+              memoryCacheOrders = { data: list, timestamp: now };
+              setStorageSilent(STORAGE_KEY_ORDERS, list);
+              return list;
+            }
+          }
+        } catch (err) {
+          console.warn('Fallback GET /api/orders error:', err);
+        }
+      }
+      // Jika masih gagal, gunakan cache terakhir
       if (memoryCacheOrders) return memoryCacheOrders.data;
       return getStorage<Order[]>(STORAGE_KEY_ORDERS, []);
     }
