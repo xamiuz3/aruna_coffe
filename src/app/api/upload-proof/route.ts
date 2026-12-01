@@ -64,13 +64,26 @@ export async function POST(req: Request) {
     if (isServerSupabaseConfigured && supabaseServer) {
       const fileName = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${safeExt}`;
 
-      const { data, error } = await supabaseServer.storage
+      let { data, error } = await supabaseServer.storage
         .from('payment_proofs')
         .upload(fileName, buffer, {
           contentType: file.type,
           cacheControl: '31536000',
           upsert: false,
         });
+
+      if (error && error.message?.toLowerCase().includes('bucket')) {
+        await supabaseServer.storage.createBucket('payment_proofs', { public: true });
+        const retry = await supabaseServer.storage
+          .from('payment_proofs')
+          .upload(fileName, buffer, {
+            contentType: file.type,
+            cacheControl: '31536000',
+            upsert: false,
+          });
+        data = retry.data;
+        error = retry.error;
+      }
 
       if (!error && data) {
         const { data: publicUrlData } = supabaseServer.storage
