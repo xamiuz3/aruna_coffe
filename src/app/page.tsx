@@ -674,6 +674,11 @@ function ArunaPochaStyleContent() {
       return;
     }
 
+    if (cart.length === 0) {
+      setResFormError('Harap pilih minimal 1 menu terlebih dahulu sebelum konfirmasi reservasi.');
+      return;
+    }
+
     if (resDpMethod === 'qris' && (!resPaymentProofUrl || resPaymentProofUrl.trim() === '')) {
       setResFormError('Silakan unggah bukti transfer pembayaran DP QRIS terlebih dahulu.');
       return;
@@ -738,7 +743,7 @@ function ArunaPochaStyleContent() {
   });
 
   return (
-    <div className="min-h-screen bg-[#f7f5f0] text-[#241e1b] flex flex-col font-sans selection:bg-[#c87a58] selection:text-white pb-24 md:pb-0">
+    <div className="min-h-screen bg-[#f7f5f0] text-[#241e1b] flex flex-col font-sans selection:bg-[#c87a58] selection:text-white pb-24 md:pb-0 overflow-x-hidden">
       {/* ======================================================== */}
       {/* 1. TOP NAVBAR                                            */}
       {/* ======================================================== */}
@@ -1330,11 +1335,11 @@ function ArunaPochaStyleContent() {
                     />
                   </div>
 
-                  <div className="flex items-center gap-3 pt-1">
+                  <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 pt-1">
                     <button
                       type="button"
                       onClick={() => setResStep(1)}
-                      className="px-4 py-3 rounded-xl border border-stone-200 hover:bg-stone-50 text-stone-700 font-bold cursor-pointer"
+                      className="px-4 py-3 rounded-xl border border-stone-200 hover:bg-stone-50 text-stone-700 font-bold cursor-pointer text-center"
                     >
                       Kembali
                     </button>

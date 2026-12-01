@@ -1285,86 +1285,11 @@ export default function StokManagementPage() {
                 </div>
               </div>
 
-              {/* Bagian B: Opsi & Varian Pelanggan */}
-              <div className="bg-white p-5 rounded-2xl border border-stone-200/90 shadow-2xs space-y-3">
-                <div className="flex items-center justify-between border-b border-stone-100 pb-2.5">
-                  <div className="flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-md bg-[#c87a58]/10 text-[#c87a58] font-black text-[11px] flex items-center justify-center">B</span>
-                    <h4 className="text-xs font-black uppercase text-stone-900 tracking-wider">
-                      Opsi / Varian Pelanggan
-                    </h4>
-                  </div>
-                  <span className="text-[10px] text-stone-400 font-medium">Opsional</span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  {/* Opsi 1: Pilihan Suhu (Hot / Iced) */}
-                  <label className={`flex flex-col justify-between p-3 rounded-2xl border transition-all cursor-pointer ${addTempVariant ? 'bg-amber-50/80 border-amber-300 ring-1 ring-amber-300' : 'bg-stone-50/60 border-stone-200 hover:border-stone-300'
-                    }`}>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <div className="flex items-center gap-1.5">
-                        <Coffee className="w-4 h-4 text-[#c87a58]" />
-                        <span className="font-bold text-xs text-stone-900">Suhu Menu</span>
-                      </div>
-                      <input
-                        type="checkbox"
-                        checked={addTempVariant}
-                        onChange={(e) => setAddTempVariant(e.target.checked)}
-                        className="rounded text-[#c87a58] focus:ring-[#c87a58] w-4 h-4 cursor-pointer"
-                      />
-                    </div>
-                    <p className="text-[10px] text-stone-500 leading-tight">
-                      Pilihan Dingin (Iced) atau Panas (Hot).
-                    </p>
-                  </label>
-
-                  {/* Opsi 2: Level Pedas */}
-                  <label className={`flex flex-col justify-between p-3 rounded-2xl border transition-all cursor-pointer ${addSpicyVariant ? 'bg-rose-50/80 border-rose-300 ring-1 ring-rose-300' : 'bg-stone-50/60 border-stone-200 hover:border-stone-300'
-                    }`}>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <div className="flex items-center gap-1.5">
-                        <Flame className="w-4 h-4 text-rose-600" />
-                        <span className="font-bold text-xs text-stone-900">Level Pedas</span>
-                      </div>
-                      <input
-                        type="checkbox"
-                        checked={addSpicyVariant}
-                        onChange={(e) => setAddSpicyVariant(e.target.checked)}
-                        className="rounded text-[#c87a58] focus:ring-[#c87a58] w-4 h-4 cursor-pointer"
-                      />
-                    </div>
-                    <p className="text-[10px] text-stone-500 leading-tight">
-                      Tidak Pedas, Sedang, atau Extra Pedas.
-                    </p>
-                  </label>
-
-                  {/* Opsi 3: Level Gula */}
-                  <label className={`flex flex-col justify-between p-3 rounded-2xl border transition-all cursor-pointer ${addSugarVariant ? 'bg-stone-100 border-stone-400 ring-1 ring-stone-400' : 'bg-stone-50/60 border-stone-200 hover:border-stone-300'
-                    }`}>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <div className="flex items-center gap-1.5">
-                        <Sparkles className="w-4 h-4 text-amber-600" />
-                        <span className="font-bold text-xs text-stone-900">Level Manis</span>
-                      </div>
-                      <input
-                        type="checkbox"
-                        checked={addSugarVariant}
-                        onChange={(e) => setAddSugarVariant(e.target.checked)}
-                        className="rounded text-[#c87a58] focus:ring-[#c87a58] w-4 h-4 cursor-pointer"
-                      />
-                    </div>
-                    <p className="text-[10px] text-stone-500 leading-tight">
-                      Normal Sweet (100%), Less (50%), No Sugar.
-                    </p>
-                  </label>
-                </div>
-              </div>
-
-              {/* Bagian C: Resep Pemotongan Bahan Baku (WAJIB) */}
+              {/* Bagian B: Resep Pemotongan Bahan Baku (WAJIB) */}
               <div className="bg-amber-50/70 p-5 rounded-2xl border border-amber-200 shadow-2xs space-y-4">
                 <div className="flex items-center justify-between border-b border-amber-200/80 pb-2.5">
                   <div className="flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-md bg-amber-600/20 text-amber-900 font-black text-[11px] flex items-center justify-center">C</span>
+                    <span className="w-5 h-5 rounded-md bg-amber-600/20 text-amber-900 font-black text-[11px] flex items-center justify-center">B</span>
                     <div>
                       <h4 className="text-xs font-black uppercase text-amber-950 tracking-wider">
                         Resep Bahan Baku (BOM) *

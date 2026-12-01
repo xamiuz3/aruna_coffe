@@ -13,7 +13,7 @@ export const ReceiptPrint: React.FC<ReceiptPrintProps> = ({
   cafeName = 'ARUNA CAFEE'
 }) => {
   return (
-    <div id={`receipt-print-${order.id}`} className="hidden print:block print:w-[58mm] print:max-w-[80mm] print:p-2 print:text-black print:bg-white text-xs font-mono leading-tight">
+    <div id={`receipt-print-${order.id}`} className="hidden print:block print:w-full print:max-w-full print:p-6 print:text-black print:bg-white text-sm font-mono leading-relaxed">
       <div className="text-center pb-2 border-b border-dashed border-black">
         <h2 className="text-sm font-bold uppercase">{cafeName}</h2>
         <p className="text-[10px]">Aruna Cafee Self-Order</p>
