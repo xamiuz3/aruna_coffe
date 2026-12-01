@@ -451,23 +451,34 @@ export default function KasirDashboard() {
               </div>
             </div>
 
-            {/* 4. Notifikasi WA */}
-            <div className="bg-white rounded-2xl p-4 border border-stone-200/90 shadow-2xs flex items-center justify-between">
+            {/* 4. Suara Notifikasi Kasir */}
+            <button
+              type="button"
+              onClick={() => {
+                if (!audioUnlocked) {
+                  handleTestSound();
+                } else {
+                  handleToggleSound();
+                }
+              }}
+              className="bg-white hover:bg-stone-50 rounded-2xl p-4 border border-stone-200/90 shadow-2xs flex items-center justify-between text-left transition-colors cursor-pointer"
+              title="Klik untuk mengaktifkan / tes suara bel pesanan baru"
+            >
               <div>
                 <span className="text-[11px] font-bold text-stone-500 block">
-                  Notifikasi WA
+                  Suara Notifikasi
                 </span>
-                <span className="text-2xl sm:text-3xl font-serif font-bold text-stone-900 mt-1 block">
-                  Aktif
+                <span className={`text-2xl sm:text-3xl font-serif font-bold mt-1 block ${soundEnabled ? 'text-stone-900' : 'text-stone-400'}`}>
+                  {soundEnabled ? 'Aktif' : 'Mute'}
                 </span>
                 <span className="text-[10px] text-stone-400 font-medium block mt-0.5">
-                  Terhubung ke webhook kasir
+                  {audioUnlocked ? 'Bel otomatis siap berbunyi' : 'Klik di sini untuk aktifkan suara'}
                 </span>
               </div>
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-[#1b3728] flex items-center justify-center shrink-0">
-                <MessageSquare className="w-5 h-5 text-[#1b3728]" />
+              <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${soundEnabled ? 'bg-emerald-50 text-[#1b3728]' : 'bg-stone-100 text-stone-400'}`}>
+                {soundEnabled ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
               </div>
-            </div>
+            </button>
           </div>
 
           {/* ======================================================== */}
