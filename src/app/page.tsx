@@ -1236,6 +1236,77 @@ function ArunaPochaStyleContent() {
                     </div>
                   </div>
 
+                  {/* Pilih Menu Pre-Order (Wajib min. 1) */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <label className="block font-bold text-stone-800">
+                        Pilih Menu Pre-Order <span className="text-rose-500">*</span>
+                      </label>
+                      <span className="text-[11px] font-bold text-[#1b3728]">
+                        {totalCartCount} item dipilih
+                      </span>
+                    </div>
+                    <div className="max-h-52 overflow-y-auto space-y-1.5 p-2 bg-stone-50 rounded-xl border border-stone-200">
+                      {menuItems.filter(m => m.is_available !== false).map((item) => {
+                        const inCart = cart.find(c => c.menu_item.id === item.id);
+                        const qty = inCart ? inCart.quantity : 0;
+                        return (
+                          <div key={item.id} className="flex items-center justify-between gap-2 p-2 bg-white rounded-lg border border-stone-100">
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-bold text-stone-900 truncate">{item.name}</p>
+                              <p className="text-[11px] font-mono text-stone-500">Rp {item.price.toLocaleString('id-ID')}</p>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {qty > 0 ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setCart(prev => prev.map(c => c.cart_id === inCart!.cart_id ? { ...c, quantity: c.quantity - 1, subtotal: (c.quantity - 1) * c.unit_price } : c).filter(c => c.quantity > 0));
+                                    }}
+                                    className="w-6 h-6 rounded-md bg-stone-100 hover:bg-stone-200 flex items-center justify-center font-bold cursor-pointer"
+                                  >
+                                    <Minus className="w-3 h-3" />
+                                  </button>
+                                  <span className="w-5 text-center text-xs font-bold text-stone-900">{qty}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setCart(prev => prev.map(c => c.cart_id === inCart!.cart_id ? { ...c, quantity: c.quantity + 1, subtotal: (c.quantity + 1) * c.unit_price } : c));
+                                    }}
+                                    className="w-6 h-6 rounded-md bg-[#1b3728] text-white flex items-center justify-center font-bold cursor-pointer"
+                                  >
+                                    <Plus className="w-3 h-3" />
+                                  </button>
+                                </>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setCart(prev => [
+                                      ...prev,
+                                      {
+                                        cart_id: `${item.id}-${Date.now()}`,
+                                        menu_item: item,
+                                        quantity: 1,
+                                        selected_variants: [],
+                                        unit_price: item.price,
+                                        subtotal: item.price,
+                                      },
+                                    ]);
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-[#edf3ee] hover:bg-[#dce7de] text-[#1b3728] text-[11px] font-bold cursor-pointer"
+                                >
+                                  + Pilih
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   {/* Metode Pembayaran DP */}
                   <div className="space-y-2">
                     <label className="block font-bold text-stone-800">Metode Konfirmasi Reservasi</label>
