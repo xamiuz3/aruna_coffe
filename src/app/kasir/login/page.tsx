@@ -117,20 +117,6 @@ function AdminLoginContent() {
                 Gunakan profil sesuai shift aktif. Akses admin hanya tersedia untuk owner.
               </p>
             </div>
-
-            {/* Status WhatsApp Bot Card (Figma) */}
-            <div className="inline-flex items-center gap-3 bg-white/5 border border-white/10 rounded-2xl px-4 py-3 backdrop-blur-sm max-w-sm">
-              <div className="w-9 h-9 rounded-full bg-emerald-950/80 border border-emerald-700/40 flex items-center justify-center text-emerald-400 shrink-0">
-                <Wifi className="w-4 h-4" />
-              </div>
-              <div className="min-w-0 pr-4">
-                <h4 className="text-xs font-bold text-white leading-tight">Notifikasi WhatsApp</h4>
-                <p className="text-[10px] text-emerald-300/80">Tersambung • aktif 2 menit lalu</p>
-              </div>
-              <span className="ml-auto px-2 py-0.5 rounded-md bg-emerald-900/60 border border-emerald-500/40 text-[9px] font-black tracking-wider text-emerald-300 uppercase">
-                ONLINE
-              </span>
-            </div>
           </div>
 
           {/* Right Column: Profiles Card */}

@@ -28,12 +28,14 @@ export default function AdminOwnerDashboard() {
   const [filterPeriod, setFilterPeriod] = useState<'today' | 'week' | 'month' | 'all'>('month');
   const [filterMethod, setFilterMethod] = useState<'all' | 'cashier' | 'qris'>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [staffMeta, setStaffMeta] = useState<Record<'Shift Pagi' | 'Shift Malam', StaffMeta> | null>(null);
+  const [staffMeta, setStaffMeta] = useState<Record<'Shift Pagi' | 'Shift Malam' | 'Admin Owner', StaffMeta> | null>(null);
   const [pagiPwd, setPagiPwd] = useState('');
   const [malamPwd, setMalamPwd] = useState('');
+  const [ownerPwd, setOwnerPwd] = useState('');
   const [showPagiPwd, setShowPagiPwd] = useState(false);
   const [showMalamPwd, setShowMalamPwd] = useState(false);
-  const [savingShift, setSavingShift] = useState<'Shift Pagi' | 'Shift Malam' | null>(null);
+  const [showOwnerPwd, setShowOwnerPwd] = useState(false);
+  const [savingShift, setSavingShift] = useState<'Shift Pagi' | 'Shift Malam' | 'Admin Owner' | null>(null);
   const [pwdFeedback, setPwdFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
@@ -45,8 +47,8 @@ export default function AdminOwnerDashboard() {
       .catch(() => {});
   }, []);
 
-  const handleSaveKasirPassword = async (shift: 'Shift Pagi' | 'Shift Malam') => {
-    const pwd = (shift === 'Shift Pagi' ? pagiPwd : malamPwd).trim();
+  const handleSaveKasirPassword = async (shift: 'Shift Pagi' | 'Shift Malam' | 'Admin Owner') => {
+    const pwd = (shift === 'Shift Pagi' ? pagiPwd : shift === 'Shift Malam' ? malamPwd : ownerPwd).trim();
     setPwdFeedback(null);
     if (pwd.length < 4) {
       setPwdFeedback({ type: 'error', text: `Password ${shift} minimal 4 karakter.` });
@@ -65,7 +67,8 @@ export default function AdminOwnerDashboard() {
       } else {
         if (data.meta) setStaffMeta(data.meta);
         if (shift === 'Shift Pagi') setPagiPwd('');
-        else setMalamPwd('');
+        else if (shift === 'Shift Malam') setMalamPwd('');
+        else setOwnerPwd('');
         setPwdFeedback({ type: 'success', text: `Password ${shift} berhasil diperbarui.` });
       }
     } catch {
@@ -606,10 +609,10 @@ export default function AdminOwnerDashboard() {
               <div>
                 <h3 className="text-xl font-serif font-bold text-stone-900 tracking-tight flex items-center gap-2">
                   <KeyRound className="w-5 h-5 text-[#1b3728]" />
-                  <span>Kelola Password Kasir</span>
+                  <span>Kelola Password Kasir & Owner</span>
                 </h3>
                 <p className="text-xs text-stone-600 mt-0.5">
-                  Atur password atau PIN masuk secara terpisah untuk Kasir Shift Pagi dan Shift Malam
+                  Atur password atau PIN masuk secara terpisah untuk Kasir Shift Pagi, Shift Malam, dan Admin Owner
                 </p>
               </div>
             </div>
@@ -625,13 +628,14 @@ export default function AdminOwnerDashboard() {
               </div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              {(['Shift Pagi', 'Shift Malam'] as const).map((shiftName) => {
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              {(['Shift Pagi', 'Shift Malam', 'Admin Owner'] as const).map((shiftName) => {
                 const isPagi = shiftName === 'Shift Pagi';
-                const val = isPagi ? pagiPwd : malamPwd;
-                const setVal = isPagi ? setPagiPwd : setMalamPwd;
-                const show = isPagi ? showPagiPwd : showMalamPwd;
-                const setShow = isPagi ? setShowPagiPwd : setShowMalamPwd;
+                const isMalam = shiftName === 'Shift Malam';
+                const val = isPagi ? pagiPwd : isMalam ? malamPwd : ownerPwd;
+                const setVal = isPagi ? setPagiPwd : isMalam ? setMalamPwd : setOwnerPwd;
+                const show = isPagi ? showPagiPwd : isMalam ? showMalamPwd : showOwnerPwd;
+                const setShow = isPagi ? setShowPagiPwd : isMalam ? setShowMalamPwd : setShowOwnerPwd;
                 const meta = staffMeta?.[shiftName];
 
                 return (
@@ -647,7 +651,7 @@ export default function AdminOwnerDashboard() {
                       <div>
                         <h4 className="text-sm font-bold text-stone-900">{shiftName}</h4>
                         <p className="text-[11px] text-stone-600">
-                          {isPagi ? 'Jam 08.00 - 17.00 WITA' : 'Jam 17.00 - Tutup WITA'}
+                          {isPagi ? 'Jam 08.00 - 17.00 WITA' : isMalam ? 'Jam 17.00 - Tutup WITA' : 'Akses Penuh Dashboard'}
                         </p>
                       </div>
                       <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${

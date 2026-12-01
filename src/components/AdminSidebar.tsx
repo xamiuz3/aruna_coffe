@@ -456,18 +456,8 @@ export function AdminSidebar({
           </div>
         </div>
 
-        {/* Bottom Sidebar: WhatsApp Bot & Logout */}
-        <div className="p-4 space-y-3 border-t border-white/5 bg-[#122319]">
-          <div className="bg-[#1a3224]/80 border border-white/10 rounded-2xl p-3 flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-400 shrink-0">
-              <MessageSquare className="w-4 h-4 text-emerald-400" />
-            </div>
-            <div>
-              <span className="text-xs font-bold text-white block leading-tight">WhatsApp Bot</span>
-              <span className="text-[10px] text-emerald-400 font-medium block">● Tersambung</span>
-            </div>
-          </div>
-
+        {/* Bottom Sidebar: Logout */}
+        <div className="p-4 border-t border-white/5 bg-[#122319]">
           <button
             type="button"
             onClick={handleLogout}

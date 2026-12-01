@@ -33,8 +33,8 @@ export async function POST(req: NextRequest) {
     const shift = body?.shift as KasirShiftKey;
     const newPassword = String(body?.newPassword || '').trim();
 
-    if (shift !== 'Shift Pagi' && shift !== 'Shift Malam') {
-      return NextResponse.json({ success: false, error: 'Shift harus Shift Pagi atau Shift Malam' }, { status: 400 });
+    if (shift !== 'Shift Pagi' && shift !== 'Shift Malam' && shift !== 'Admin Owner') {
+      return NextResponse.json({ success: false, error: 'Shift harus Shift Pagi, Shift Malam, atau Admin Owner' }, { status: 400 });
     }
     if (newPassword.length < 4 || newPassword.length > 128) {
       return NextResponse.json({ success: false, error: 'Password baru minimal 4 karakter' }, { status: 400 });

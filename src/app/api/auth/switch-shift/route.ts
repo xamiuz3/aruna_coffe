@@ -1,12 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   ADMIN_COOKIE_NAME,
-  getOwnerValidPasswords,
   getSessionCookieOptions,
-  matchesAnySecret,
   signAdminSession,
   verifyAdminSessionToken,
 } from '@/lib/server-auth';
+import { verifyKasirShiftPassword } from '@/lib/staff-credentials';
 
 export async function POST(req: NextRequest) {
   const currentToken = req.cookies.get(ADMIN_COOKIE_NAME)?.value;
@@ -26,7 +25,7 @@ export async function POST(req: NextRequest) {
 
     // Mencegah eskalasi hak akses dari kasir ke Admin Owner tanpa verifikasi password owner
     if (newShift === 'Admin Owner' && current.role !== 'owner') {
-      if (!ownerPassword || !matchesAnySecret(ownerPassword, getOwnerValidPasswords())) {
+      if (!ownerPassword || !(await verifyKasirShiftPassword('Admin Owner', ownerPassword))) {
         return NextResponse.json(
           { success: false, error: 'Password Admin Owner diperlukan untuk beralih ke mode Owner' },
           { status: 403 }

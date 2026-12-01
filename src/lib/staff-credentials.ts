@@ -1,8 +1,8 @@
 import { randomBytes, scryptSync, timingSafeEqual } from 'crypto';
 import { supabaseServer, isServerSupabaseConfigured } from '@/lib/supabase/server';
-import { getKasirValidPins, matchesAnySecret } from '@/lib/server-auth';
+import { getKasirValidPins, getOwnerValidPasswords, matchesAnySecret } from '@/lib/server-auth';
 
-export type KasirShiftKey = 'Shift Pagi' | 'Shift Malam';
+export type KasirShiftKey = 'Shift Pagi' | 'Shift Malam' | 'Admin Owner';
 
 interface ShiftCredRecord {
   hash: string;
@@ -87,6 +87,9 @@ export async function verifyKasirShiftPassword(shift: KasirShiftKey, input: stri
   if (custom?.hash) {
     return verifyPasswordHash(input, custom.hash);
   }
+  if (shift === 'Admin Owner') {
+    return matchesAnySecret(input, getOwnerValidPasswords());
+  }
   return matchesAnySecret(input, getKasirValidPins());
 }
 
@@ -119,6 +122,11 @@ export async function getStaffCredentialsMeta() {
       isCustom: Boolean(creds['Shift Malam']?.hash),
       updatedAt: creds['Shift Malam']?.updatedAt || null,
       updatedBy: creds['Shift Malam']?.updatedBy || null,
+    },
+    'Admin Owner': {
+      isCustom: Boolean(creds['Admin Owner']?.hash),
+      updatedAt: creds['Admin Owner']?.updatedAt || null,
+      updatedBy: creds['Admin Owner']?.updatedBy || null,
     },
   };
 }

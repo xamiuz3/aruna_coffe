@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
         };
       }
     } else if (shiftChoice === 'Admin Owner' || usernameInput === 'admin') {
-      if (matchesAnySecret(passwordInput, getOwnerValidPasswords())) {
+      if (await verifyKasirShiftPassword('Admin Owner', passwordInput)) {
         matched = {
           username: 'admin_owner',
           role: 'owner',
