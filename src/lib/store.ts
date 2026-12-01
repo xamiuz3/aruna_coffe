@@ -1161,44 +1161,68 @@ export const CafeStore = {
       })),
     };
 
+    let savedToServer = false;
     if (isSupabaseConfigured && supabase) {
-      const { data: orderData, error: orderErr } = await supabase
-        .from('orders')
-        .insert({
-          order_number: newOrder.order_number,
-          table_number: newOrder.table_number,
-          customer_name: newOrder.customer_name,
-          customer_phone: newOrder.customer_phone,
-          order_type: newOrder.order_type,
-          reservation_date: newOrder.reservation_date || null,
-          guest_count: newOrder.guest_count,
-          status: newOrder.status,
-          payment_method: newOrder.payment_method,
-          payment_proof_url: newOrder.payment_proof_url,
-          subtotal: newOrder.subtotal,
-          total_amount: newOrder.total_amount,
-          notes: newOrder.notes,
-          majoo_recorded: false,
-        })
-        .select()
-        .single();
+      try {
+        const { data: orderData, error: orderErr } = await supabase
+          .from('orders')
+          .insert({
+            order_number: newOrder.order_number,
+            table_number: newOrder.table_number,
+            customer_name: newOrder.customer_name,
+            customer_phone: newOrder.customer_phone,
+            order_type: newOrder.order_type,
+            reservation_date: newOrder.reservation_date || null,
+            guest_count: newOrder.guest_count,
+            status: newOrder.status,
+            payment_method: newOrder.payment_method,
+            payment_proof_url: newOrder.payment_proof_url,
+            subtotal: newOrder.subtotal,
+            total_amount: newOrder.total_amount,
+            notes: newOrder.notes,
+            majoo_recorded: false,
+          })
+          .select()
+          .single();
 
-      if (!orderErr && orderData) {
-        newOrder.id = orderData.id;
-        newOrder.items = (newOrder.items || []).map(i => ({ ...i, order_id: orderData.id }));
-        const itemsToInsert = newOrder.items.map(i => ({
-          order_id: orderData.id,
-          menu_item_id: i.menu_item_id,
-          item_name: i.item_name,
-          price: i.price,
-          quantity: i.quantity,
-          subtotal: i.subtotal,
-          selected_variants: i.selected_variants,
-          notes: i.notes,
-        }));
-        if (itemsToInsert.length > 0) {
-          await supabase.from('order_items').insert(itemsToInsert);
+        if (!orderErr && orderData) {
+          savedToServer = true;
+          newOrder.id = orderData.id;
+          newOrder.items = (newOrder.items || []).map(i => ({ ...i, order_id: orderData.id }));
+          const itemsToInsert = newOrder.items.map(i => ({
+            order_id: orderData.id,
+            menu_item_id: i.menu_item_id,
+            item_name: i.item_name,
+            price: i.price,
+            quantity: i.quantity,
+            subtotal: i.subtotal,
+            selected_variants: i.selected_variants,
+            notes: i.notes,
+          }));
+          if (itemsToInsert.length > 0) {
+            await supabase.from('order_items').insert(itemsToInsert);
+          }
         }
+      } catch (err) {
+        console.warn('Supabase client createOrder error, falling back to /api/orders:', err);
+      }
+    }
+
+    if (!savedToServer && typeof window !== 'undefined') {
+      try {
+        const res = await fetch('/api/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(newOrder),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          if (json?.order?.id) {
+            newOrder.id = json.order.id;
+          }
+        }
+      } catch (err) {
+        console.warn('Fallback POST /api/orders error:', err);
       }
     }
 
