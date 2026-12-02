@@ -1194,11 +1194,11 @@ export default function KasirDashboard() {
                 const parsedBackup = areaMatch ? areaMatch[3]?.trim() : null;
                 const pureNote = areaMatch ? (areaMatch[4]?.trim() || '') : rawNotes.trim();
 
-                let formattedSchedule = formatWitaTime(detailOrder.created_at) + ' WITA';
+                let dateLabel = 'Hari ini';
+                let timeLabel = `${formatWitaTime(detailOrder.created_at)} WITA`;
                 if (detailOrder.order_type === 'reservation') {
                   const resRaw = detailOrder.reservation_date || '';
                   const datePart = resRaw.slice(0, 10);
-                  let dateLabel = 'Hari ini';
                   if (/^\d{4}-\d{2}-\d{2}$/.test(datePart)) {
                     const [y, m, d] = datePart.split('-').map(Number);
                     const dt = new Date(Date.UTC(y, m - 1, d));
@@ -1210,35 +1210,39 @@ export default function KasirDashboard() {
                       timeZone: 'UTC',
                     }).format(dt);
                   }
-                  const timeLabel = parsedSlot
+                  const slotOnly = parsedSlot
                     ? `${parsedSlot} WITA`
                     : resRaw.includes('T')
                     ? `${resRaw.slice(11, 16).replace(':', '.')} WITA`
-                    : '';
-                  formattedSchedule = `${dateLabel}${timeLabel ? ` · ${timeLabel}` : ''} (${detailOrder.guest_count} Tamu)`;
+                    : '-';
+                  timeLabel = `${slotOnly} (${detailOrder.guest_count} Tamu)`;
                 }
 
                 return (
                   <>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 bg-stone-50 rounded-xl border border-stone-200">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 bg-stone-50 rounded-xl border border-stone-200">
                       <div>
                         <span className="text-[10px] text-stone-400 uppercase font-bold block">Pemesan</span>
                         <strong className="text-stone-900">{detailOrder.customer_name}</strong>
                         <p className="text-stone-500 font-mono text-[11px]">{detailOrder.customer_phone || '-'}</p>
+                        <p className="text-stone-500 text-[11px] mt-0.5">Metode: {detailOrder.payment_method === 'qris' ? 'QRIS BRI' : 'Kasir'}</p>
                       </div>
                       <div>
-                        <span className="text-[10px] text-stone-400 uppercase font-bold block">Waktu / Jadwal</span>
-                        <strong className="text-stone-900">{formattedSchedule}</strong>
-                        <p className="text-stone-500 text-[11px]">Metode: {detailOrder.payment_method === 'qris' ? 'QRIS BRI' : 'Kasir'}</p>
+                        <span className="text-[10px] text-stone-400 uppercase font-bold block">Hari &amp; Tanggal</span>
+                        <strong className="text-stone-900">{dateLabel}</strong>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-stone-400 uppercase font-bold block">Jam</span>
+                        <strong className="text-stone-900">{timeLabel}</strong>
                       </div>
                     </div>
 
                     {(parsedArea || parsedSlot || parsedBackup) && (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 bg-[#f4f7f5] border border-[#dce7de] rounded-xl text-[#1b3728]">
                         <div>
-                          <span className="text-[10px] text-[#1b3728]/70 uppercase font-bold block">Area & Jam Sesi</span>
+                          <span className="text-[10px] text-[#1b3728]/70 uppercase font-bold block">Area</span>
                           <strong className="text-xs text-[#1b3728]">
-                            {parsedArea || detailOrder.table_number}{parsedSlot ? ` (${parsedSlot} WITA)` : ''}
+                            {parsedArea || detailOrder.table_number}
                           </strong>
                         </div>
                         {parsedBackup && (
@@ -1250,12 +1254,14 @@ export default function KasirDashboard() {
                       </div>
                     )}
 
-                    {pureNote && (
-                      <div className="p-3 bg-amber-50/70 border border-amber-200/60 rounded-xl text-amber-900">
-                        <span className="font-bold text-[10px] uppercase block text-amber-800">Catatan Khusus:</span>
-                        <p className="italic text-[11px] mt-0.5">&quot;{pureNote}&quot;</p>
-                      </div>
-                    )}
+                    <div className={`p-3 rounded-xl border ${pureNote ? 'bg-amber-50/70 border-amber-200/60 text-amber-900' : 'bg-stone-50 border-stone-200 text-stone-500'}`}>
+                      <span className={`font-bold text-[10px] uppercase block ${pureNote ? 'text-amber-800' : 'text-stone-400'}`}>
+                        Catatan Tambahan:
+                      </span>
+                      <p className="italic text-[11px] mt-0.5">
+                        {pureNote ? `"${pureNote}"` : 'Tidak ada catatan tambahan'}
+                      </p>
+                    </div>
                   </>
                 );
               })()}
