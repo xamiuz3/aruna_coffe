@@ -22,6 +22,7 @@ export default function StokDessertPage() {
   const [editedStock, setEditedStock] = useState<Record<string, number>>({});
   const [session, setSession] = useState<any>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [activeTab, setActiveTab] = useState<'dessert' | 'menu'>('dessert');
   const [isAddMenuOpen, setIsAddMenuOpen] = useState(false);
   const [newName, setNewName] = useState('');
   const [newCategory, setNewCategory] = useState('Dessert & Pastry');
@@ -129,6 +130,14 @@ export default function StokDessertPage() {
     document.body.removeChild(link);
   };
 
+  const isDessertItem = (m: MenuItem) =>
+    (m.category_id || '').toLowerCase().includes('dessert') ||
+    (m.category_id || '').toLowerCase().includes('pastry') ||
+    (m.category_id || '').toLowerCase().includes('kue');
+
+  const dessertItems = menuItems.filter(isDessertItem);
+  const regularMenuItems = menuItems.filter((m) => !isDessertItem(m));
+
   const pendingCount = orders.filter((o) => o.status === 'pending_payment').length;
 
   return (
@@ -190,7 +199,34 @@ export default function StokDessertPage() {
             </div>
           )}
 
-          {/* Main Card: Stok dessert hari ini */}
+          {/* Tab Switcher: Stok Dessert vs Menu Reguler */}
+          <div className="flex items-center gap-2 bg-white p-1.5 rounded-2xl border border-stone-200/90 shadow-2xs w-fit">
+            <button
+              type="button"
+              onClick={() => setActiveTab('dessert')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                activeTab === 'dessert'
+                  ? 'bg-[#1b3728] text-white shadow-xs'
+                  : 'text-stone-600 hover:bg-stone-100'
+              }`}
+            >
+              Stok Dessert ({dessertItems.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('menu')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                activeTab === 'menu'
+                  ? 'bg-[#1b3728] text-white shadow-xs'
+                  : 'text-stone-600 hover:bg-stone-100'
+              }`}
+            >
+              Menu Reguler ({regularMenuItems.length})
+            </button>
+          </div>
+
+          {activeTab === 'dessert' ? (
+          /* Main Card: Stok dessert hari ini */
           <div className="bg-white rounded-3xl border border-stone-200/90 shadow-2xs p-4 sm:p-6 space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
@@ -198,17 +234,20 @@ export default function StokDessertPage() {
                   Stok dessert hari ini
                 </h2>
                 <p className="text-xs text-stone-400 mt-0.5">
-                  Perbarui stok manual sebelum dan selama shift
+                  Khusus kue &amp; dessert harian — perbarui stok manual sebelum dan selama shift
                 </p>
               </div>
               <div className="flex items-center gap-2 self-start sm:self-auto">
                 <button
                   type="button"
-                  onClick={() => setIsAddMenuOpen(true)}
+                  onClick={() => {
+                    setNewCategory('Dessert & Pastry');
+                    setIsAddMenuOpen(true);
+                  }}
                   className="px-3.5 py-2 rounded-xl bg-[#c87a58] hover:bg-[#b86948] text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Tambah Menu</span>
+                  <span>Tambah Dessert</span>
                 </button>
                 <button
                   type="button"
@@ -233,7 +272,13 @@ export default function StokDessertPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100">
-                  {menuItems.map((item) => {
+                  {dessertItems.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-10 text-center text-stone-400 italic">
+                        Belum ada item dessert. Klik &quot;+ Tambah Dessert&quot; untuk menambahkan kue/dessert hari ini.
+                      </td>
+                    </tr>
+                  ) : dessertItems.map((item) => {
                     const sisa = editedStock[item.id] ?? 0;
                     const terjual = soldTodayByMenu[item.id] || 0;
                     const stokAwal = sisa + terjual;
@@ -304,6 +349,78 @@ export default function StokDessertPage() {
               </button>
             </div>
           </div>
+          ) : (
+          /* Tab 2: Menu Reguler (Mie, Dimsum, Minuman) */
+          <div className="bg-white rounded-3xl border border-stone-200/90 shadow-2xs p-4 sm:p-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-serif font-bold text-stone-900 tracking-tight">
+                  Daftar Menu Reguler
+                </h2>
+                <p className="text-xs text-stone-400 mt-0.5">
+                  Menu makanan &amp; minuman utama di luar dessert harian
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setNewCategory('Mie & Makanan Utama');
+                  setIsAddMenuOpen(true);
+                }}
+                className="px-3.5 py-2 rounded-xl bg-[#c87a58] hover:bg-[#b86948] text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs cursor-pointer self-start sm:self-auto"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Tambah Menu</span>
+              </button>
+            </div>
+
+            <div className="overflow-x-auto border border-stone-150 rounded-2xl">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-[#faf9f6] text-stone-400 text-[11px] font-semibold border-b border-stone-150">
+                  <tr>
+                    <th className="py-3 px-4">Menu</th>
+                    <th className="py-3 px-3">Kategori</th>
+                    <th className="py-3 px-3">Harga</th>
+                    <th className="py-3 px-4">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100">
+                  {regularMenuItems.map((item) => (
+                    <tr key={item.id} className="hover:bg-stone-50/50">
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-xl bg-stone-100 overflow-hidden shrink-0 border border-stone-200">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={item.image_url || '/aruna-logo.jpg'} alt={item.name} className="w-full h-full object-cover" />
+                          </div>
+                          <span className="font-bold text-stone-900 text-xs">{item.name}</span>
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 text-stone-600">{item.category_id}</td>
+                      <td className="py-3 px-3 font-mono font-bold text-stone-800">Rp {item.price.toLocaleString('id-ID')}</td>
+                      <td className="py-3 px-4">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await CafeStore.updateMenuItem({ ...item, is_available: !item.is_available });
+                            await loadData(true);
+                          }}
+                          className={`px-3 py-1 rounded-full text-[11px] font-bold border cursor-pointer ${
+                            item.is_available
+                              ? 'bg-[#edf3ee] text-[#1b3728] border-[#cfe0d2]'
+                              : 'bg-rose-50 text-rose-700 border-rose-200'
+                          }`}
+                        >
+                          {item.is_available ? 'Tersedia' : 'Habis'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          )}
         </main>
       </div>
 
