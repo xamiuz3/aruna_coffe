@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { CafeStore } from '@/lib/store';
 import { AdminAuth } from '@/lib/auth';
-import { MenuItem, Order } from '@/lib/types';
+import { MenuItem, MenuCategory, Order } from '@/lib/types';
 import { isWitaToday, formatWitaTime } from '@/lib/time';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import {
@@ -18,6 +18,7 @@ import {
 
 export default function StokDessertPage() {
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
+  const [categories, setCategories] = useState<MenuCategory[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [editedStock, setEditedStock] = useState<Record<string, number>>({});
   const [session, setSession] = useState<any>(null);
@@ -34,11 +35,13 @@ export default function StokDessertPage() {
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const loadData = useCallback(async (force = false) => {
-    const [menus, ords] = await Promise.all([
+    const [menus, cats, ords] = await Promise.all([
       CafeStore.getMenuItems(force),
+      CafeStore.getCategories(force),
       CafeStore.getOrders(force),
     ]);
     setMenuItems(menus);
+    setCategories(cats);
     setOrders(ords);
     let savedMap: Record<string, number> = {};
     if (typeof window !== 'undefined') {
@@ -130,10 +133,20 @@ export default function StokDessertPage() {
     document.body.removeChild(link);
   };
 
-  const isDessertItem = (m: MenuItem) =>
-    (m.category_id || '').toLowerCase().includes('dessert') ||
-    (m.category_id || '').toLowerCase().includes('pastry') ||
-    (m.category_id || '').toLowerCase().includes('kue');
+  const getCategoryName = (catId: string) => {
+    const found = categories.find((c) => c.id === catId);
+    if (found) return found.name;
+    if (catId.startsWith('1111')) return 'Mie & Makanan Utama';
+    if (catId.startsWith('2222')) return 'Dimsum & Gorengan';
+    if (catId.startsWith('3333')) return 'Minuman Segar';
+    if (catId.startsWith('4444')) return 'Dessert & Pastry';
+    return catId;
+  };
+
+  const isDessertItem = (m: MenuItem) => {
+    const catName = getCategoryName(m.category_id || '').toLowerCase();
+    return catName.includes('dessert') || catName.includes('pastry') || catName.includes('kue');
+  };
 
   const dessertItems = menuItems.filter(isDessertItem);
   const regularMenuItems = menuItems.filter((m) => !isDessertItem(m));
@@ -396,7 +409,7 @@ export default function StokDessertPage() {
                           <span className="font-bold text-stone-900 text-xs">{item.name}</span>
                         </div>
                       </td>
-                      <td className="py-3 px-3 text-stone-600">{item.category_id}</td>
+                      <td className="py-3 px-3 text-stone-600">{getCategoryName(item.category_id)}</td>
                       <td className="py-3 px-3 font-mono font-bold text-stone-800">Rp {item.price.toLocaleString('id-ID')}</td>
                       <td className="py-3 px-4">
                         <button
