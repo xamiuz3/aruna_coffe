@@ -2050,7 +2050,7 @@ function ArunaPochaStyleContent() {
                       </button>
                     </div>
 
-                    {isResSelectingMenu ? (
+                    {(isResSelectingMenu || mainTab === 'reservation') ? (
                       <div className="pt-2 space-y-3">
                         <div className="p-3.5 rounded-2xl bg-[#edf3ee] border border-[#cfe0d2] text-[#1b3728] text-xs font-medium">
                           Menu yang dipilih akan otomatis masuk ke pesanan <strong>Reservasi Ruang</strong> Anda.
