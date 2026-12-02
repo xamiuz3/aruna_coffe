@@ -740,11 +740,14 @@ export default function KasirDashboard() {
                                   )}
                                 </div>
                               )}
-                              {pureNote && (
-                                <div className="text-[10px] text-amber-800 italic">
-                                  Catatan: &quot;{pureNote}&quot;
-                                </div>
-                              )}
+                              <div className="text-[10px] text-amber-800">
+                                <span className="font-medium text-stone-500 not-italic">Catatan:</span>{' '}
+                                {pureNote ? (
+                                  <span className="italic">&quot;{pureNote}&quot;</span>
+                                ) : (
+                                  <span className="text-stone-400 italic">Tidak ada catatan</span>
+                                )}
+                              </div>
                             </div>
                           );
                         })()}
