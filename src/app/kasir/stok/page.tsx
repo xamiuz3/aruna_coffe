@@ -30,7 +30,64 @@ export default function StokDessertPage() {
   const [newPrice, setNewPrice] = useState('');
   const [newDesc, setNewDesc] = useState('');
   const [newImageUrl, setNewImageUrl] = useState('');
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
+
+  const handleMenuPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploadingPhoto(true);
+    try {
+      // Kompres & resize gambar ke WebP (max 600px, quality 0.78) agar hemat storage & egress
+      const compressedFile: File = await new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 600;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx?.drawImage(img, 0, 0, w, h);
+          canvas.toBlob(
+            (blob) => {
+              if (blob) {
+                resolve(new File([blob], 'menu.webp', { type: 'image/webp' }));
+              } else {
+                resolve(file);
+              }
+            },
+            'image/webp',
+            0.78
+          );
+        };
+        img.onerror = () => resolve(file);
+        img.src = URL.createObjectURL(file);
+      });
+
+      const fd = new FormData();
+      fd.append('file', compressedFile);
+      const res = await fetch('/api/upload-proof', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (res.ok && data?.url) {
+        setNewImageUrl(data.url);
+      } else {
+        alert(data?.error || 'Gagal mengunggah foto menu.');
+      }
+    } finally {
+      setIsUploadingPhoto(false);
+    }
+  };
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -526,10 +583,25 @@ export default function StokDessertPage() {
                 />
               </div>
               <div>
-                <label className="block font-bold text-stone-700 mb-1">URL Foto (Opsional)</label>
+                <label className="block font-bold text-stone-700 mb-1">Foto Menu (Opsional)</label>
+                <div className="flex items-center gap-2 mb-2">
+                  <label className="px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 border border-stone-200 text-stone-800 text-xs font-bold cursor-pointer">
+                    <span>{isUploadingPhoto ? 'Mengompres & Mengunggah...' : 'Pilih Foto dari Penyimpanan'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleMenuPhotoUpload}
+                      disabled={isUploadingPhoto}
+                      className="hidden"
+                    />
+                  </label>
+                  {newImageUrl && (
+                    <span className="text-[11px] font-bold text-emerald-700">✓ Foto siap</span>
+                  )}
+                </div>
                 <input
                   type="url"
-                  placeholder="https://..."
+                  placeholder="Atau tempel URL foto https://..."
                   value={newImageUrl}
                   onChange={(e) => setNewImageUrl(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-stone-200 text-stone-900 focus:border-[#1b3728] focus:outline-none"
