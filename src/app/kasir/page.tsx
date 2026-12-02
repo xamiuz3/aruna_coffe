@@ -11,19 +11,19 @@ import { isWitaToday, getWitaShift, getWitaDateStr, formatWitaTime } from '@/lib
 import { ReceiptPrint } from '@/components/ReceiptPrint';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { AdminTopNav } from '@/components/AdminTopNav';
-import { 
+import {
   Bell,
   MessageCircle,
   MessageSquare,
-  ShoppingBag, 
-  Printer, 
-  Check, 
-  Clock, 
-  X, 
-  Eye, 
-  Layers, 
-  QrCode, 
-  RefreshCw, 
+  ShoppingBag,
+  Printer,
+  Check,
+  Clock,
+  X,
+  Eye,
+  Layers,
+  QrCode,
+  RefreshCw,
   AlertCircle,
   Volume2,
   VolumeX,
@@ -92,8 +92,8 @@ export default function KasirDashboard() {
     }
     const locLabel = order
       ? (order.table_number.toLowerCase().includes('meja') || order.table_number.toLowerCase().includes('lantai')
-          ? order.table_number
-          : `Meja ${order.table_number}`)
+        ? order.table_number
+        : `Meja ${order.table_number}`)
       : '';
     const label = order
       ? `Pesanan Baru Masuk! ${locLabel} (${order.customer_name}) · Rp ${order.total_amount.toLocaleString('id-ID')}`
@@ -285,7 +285,7 @@ export default function KasirDashboard() {
 
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
-      const match = 
+      const match =
         order.order_number.toLowerCase().includes(q) ||
         order.table_number.toLowerCase().includes(q) ||
         order.customer_name.toLowerCase().includes(q) ||
@@ -485,7 +485,7 @@ export default function KasirDashboard() {
           {/* 2. TABEL UTAMA (EXACT MATCH FIGMA / CANVA MOCKUP)        */}
           {/* ======================================================== */}
           <div className="bg-white rounded-2xl border border-stone-200/90 shadow-2xs overflow-hidden">
-            
+
             {/* Header Box: Judul & Subtitle & Filter Bar */}
             <div className="p-5 border-b border-stone-150">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -550,16 +550,14 @@ export default function KasirDashboard() {
                     setTypeFilter('all');
                     setCurrentPage(1);
                   }}
-                  className={`pt-3 pb-1 text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer relative ${
-                    typeFilter === 'all'
+                  className={`pt-3 pb-1 text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer relative ${typeFilter === 'all'
                       ? 'text-stone-900 border-b-2 border-[#1b3728]'
                       : 'text-stone-400 hover:text-stone-700'
-                  }`}
+                    }`}
                 >
                   <span>Semua</span>
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                    typeFilter === 'all' ? 'bg-[#dce7de] text-[#1b3728]' : 'bg-stone-100 text-stone-500'
-                  }`}>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${typeFilter === 'all' ? 'bg-[#dce7de] text-[#1b3728]' : 'bg-stone-100 text-stone-500'
+                    }`}>
                     {allCount}
                   </span>
                 </button>
@@ -570,16 +568,14 @@ export default function KasirDashboard() {
                     setTypeFilter('order');
                     setCurrentPage(1);
                   }}
-                  className={`pt-3 pb-1 text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer relative ${
-                    typeFilter === 'order'
+                  className={`pt-3 pb-1 text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer relative ${typeFilter === 'order'
                       ? 'text-stone-900 border-b-2 border-[#1b3728]'
                       : 'text-stone-400 hover:text-stone-700'
-                  }`}
+                    }`}
                 >
                   <span>Pesanan</span>
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                    typeFilter === 'order' ? 'bg-[#dce7de] text-[#1b3728]' : 'bg-stone-100 text-stone-500'
-                  }`}>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${typeFilter === 'order' ? 'bg-[#dce7de] text-[#1b3728]' : 'bg-stone-100 text-stone-500'
+                    }`}>
                     {orderCount}
                   </span>
                 </button>
@@ -590,16 +586,14 @@ export default function KasirDashboard() {
                     setTypeFilter('reservation');
                     setCurrentPage(1);
                   }}
-                  className={`pt-3 pb-1 text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer relative ${
-                    typeFilter === 'reservation'
+                  className={`pt-3 pb-1 text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer relative ${typeFilter === 'reservation'
                       ? 'text-stone-900 border-b-2 border-[#1b3728]'
                       : 'text-stone-400 hover:text-stone-700'
-                  }`}
+                    }`}
                 >
                   <span>Reservasi</span>
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                    typeFilter === 'reservation' ? 'bg-[#dce7de] text-[#1b3728]' : 'bg-stone-100 text-stone-500'
-                  }`}>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${typeFilter === 'reservation' ? 'bg-[#dce7de] text-[#1b3728]' : 'bg-stone-100 text-stone-500'
+                    }`}>
                     {reservationCount}
                   </span>
                 </button>
@@ -624,13 +618,12 @@ export default function KasirDashboard() {
                   const isNewOrder = (timeInfo.isRecent || timeInfo.isToday) && isPending;
 
                   return (
-                    <div key={order.id} className={`p-3.5 space-y-3 transition-colors ${
-                      isNewOrder ? 'bg-amber-50/80 border-l-4 border-l-[#c87a58]' : 'bg-white hover:bg-stone-50/50'
-                    }`}>
+                    <div key={order.id} className={`p-3.5 space-y-3 transition-colors ${isNewOrder ? 'bg-amber-50/80 border-l-4 border-l-[#c87a58]' : 'bg-white hover:bg-stone-50/50'
+                      }`}>
                       {/* Baris 1: ID, Badge BARU, Badge Meja, Badge Jenis, dan Jam */}
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span 
+                          <span
                             onClick={() => setDetailOrder(order)}
                             className="font-bold text-[#c87a58] text-xs cursor-pointer hover:underline"
                           >
@@ -651,9 +644,8 @@ export default function KasirDashboard() {
                               ? order.table_number
                               : `Meja ${tableNumOnly}`}
                           </span>
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                            isReservation ? 'bg-amber-100 text-amber-900' : 'bg-stone-100 text-stone-600'
-                          }`}>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${isReservation ? 'bg-amber-100 text-amber-900' : 'bg-stone-100 text-stone-600'
+                            }`}>
                             {isReservation ? 'Reservasi' : 'Self-order'}
                           </span>
                         </div>
@@ -730,9 +722,8 @@ export default function KasirDashboard() {
                       {/* Baris 4: Pembayaran & Bukti QRIS + Majoo POS */}
                       <div className="flex items-center justify-between text-xs pt-0.5 flex-wrap gap-2">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
-                            isQris ? 'bg-purple-100 text-purple-800' : 'bg-amber-100 text-amber-900'
-                          }`}>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${isQris ? 'bg-purple-100 text-purple-800' : 'bg-amber-100 text-amber-900'
+                            }`}>
                             {isQris ? 'QRIS BRI' : 'KASIR / TUNAI'}
                           </span>
                           {isQris && (
@@ -843,16 +834,15 @@ export default function KasirDashboard() {
                       const isNewOrder = (timeInfo.isRecent || timeInfo.isToday) && isPending;
 
                       return (
-                        <tr key={order.id} className={`transition-colors ${
-                          isNewOrder 
-                            ? 'bg-amber-50/80 border-l-4 border-l-[#c87a58]' 
+                        <tr key={order.id} className={`transition-colors ${isNewOrder
+                            ? 'bg-amber-50/80 border-l-4 border-l-[#c87a58]'
                             : 'hover:bg-amber-50/20'
-                        }`}>
+                          }`}>
                           {/* 1. ORDER / BOOKING ID */}
                           <td className="py-3 px-3 sm:px-4 whitespace-nowrap">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <span 
-                                className="font-bold text-[#c87a58] text-xs block cursor-pointer hover:underline" 
+                              <span
+                                className="font-bold text-[#c87a58] text-xs block cursor-pointer hover:underline"
                                 title={`Order ID Lengkap: ${order.order_number}`}
                                 onClick={() => setDetailOrder(order)}
                               >
@@ -1067,11 +1057,10 @@ export default function KasirDashboard() {
                     key={page}
                     type="button"
                     onClick={() => setCurrentPage(page)}
-                    className={`w-7 h-7 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                      currentPage === page
+                    className={`w-7 h-7 rounded-lg text-xs font-bold transition-colors cursor-pointer ${currentPage === page
                         ? 'bg-stone-900 text-white'
                         : 'border border-stone-200 text-stone-600 hover:bg-stone-50'
-                    }`}
+                      }`}
                   >
                     {page}
                   </button>
@@ -1194,11 +1183,13 @@ export default function KasirDashboard() {
                 const parsedBackup = areaMatch ? areaMatch[3]?.trim() : null;
                 const pureNote = areaMatch ? (areaMatch[4]?.trim() || '') : rawNotes.trim();
 
+                let formattedSchedule = formatWitaTime(detailOrder.created_at) + ' WITA';
                 let dateLabel = 'Hari ini';
                 let timeLabel = `${formatWitaTime(detailOrder.created_at)} WITA`;
                 if (detailOrder.order_type === 'reservation') {
                   const resRaw = detailOrder.reservation_date || '';
                   const datePart = resRaw.slice(0, 10);
+                  let dateLabel = 'Hari ini';
                   if (/^\d{4}-\d{2}-\d{2}$/.test(datePart)) {
                     const [y, m, d] = datePart.split('-').map(Number);
                     const dt = new Date(Date.UTC(y, m - 1, d));
@@ -1221,342 +1212,353 @@ export default function KasirDashboard() {
                 return (
                   <>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 bg-stone-50 rounded-xl border border-stone-200">
-                      <div>
-                        <span className="text-[10px] text-stone-400 uppercase font-bold block">Pemesan</span>
-                        <strong className="text-stone-900">{detailOrder.customer_name}</strong>
-                        <p className="text-stone-500 font-mono text-[11px]">{detailOrder.customer_phone || '-'}</p>
-                        <p className="text-stone-500 text-[11px] mt-0.5">Metode: {detailOrder.payment_method === 'qris' ? 'QRIS BRI' : 'Kasir'}</p>
-                      </div>
-                      <div>
-                        <span className="text-[10px] text-stone-400 uppercase font-bold block">Hari &amp; Tanggal</span>
-                        <strong className="text-stone-900">{dateLabel}</strong>
-                      </div>
-                      <div>
-                        <span className="text-[10px] text-stone-400 uppercase font-bold block">Jam</span>
-                        <strong className="text-stone-900">{timeLabel}</strong>
-                      </div>
+                    <div>
+                      <span className="text-[10px] text-stone-400 uppercase font-bold block">Pemesan</span>
+                      <strong className="text-stone-900">{detailOrder.customer_name}</strong>
+                      <p className="text-stone-500 font-mono text-[11px]">{detailOrder.customer_phone || '-'}</p>
+                      <p className="text-stone-500 text-[11px] mt-0.5">Metode: {detailOrder.payment_method === 'qris' ? 'QRIS BRI' : 'Kasir'}</p>
                     </div>
+                    <div>
+                      <span className="text-[10px] text-stone-400 uppercase font-bold block">Waktu / Jadwal</span>
+                      <strong className="text-stone-900">{formattedSchedule}</strong>
+                      <p className="text-stone-500 text-[11px]">Metode: {detailOrder.payment_method === 'qris' ? 'QRIS BRI' : 'Kasir'}</p>
+                      <span className="text-[10px] text-stone-400 uppercase font-bold block">Hari &amp; Tanggal</span>
+                      <strong className="text-stone-900">{dateLabel}</strong>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-stone-400 uppercase font-bold block">Jam</span>
+                      <strong className="text-stone-900">{timeLabel}</strong>
+                    </div>
+                  </div>
 
-                    {(parsedArea || parsedSlot || parsedBackup) && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 bg-[#f4f7f5] border border-[#dce7de] rounded-xl text-[#1b3728]">
+                  {(parsedArea || parsedSlot || parsedBackup) && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 bg-[#f4f7f5] border border-[#dce7de] rounded-xl text-[#1b3728]">
+                      <div>
+                        <span className="text-[10px] text-[#1b3728]/70 uppercase font-bold block">Area & Jam Sesi</span>
+                        <span className="text-[10px] text-[#1b3728]/70 uppercase font-bold block">Area</span>
+                        <strong className="text-xs text-[#1b3728]">
+                          {parsedArea || detailOrder.table_number}{parsedSlot ? ` (${parsedSlot} WITA)` : ''}
+                          {parsedArea || detailOrder.table_number}
+                        </strong>
+                      </div>
+                      {parsedBackup && (
                         <div>
-                          <span className="text-[10px] text-[#1b3728]/70 uppercase font-bold block">Area</span>
-                          <strong className="text-xs text-[#1b3728]">
-                            {parsedArea || detailOrder.table_number}
-                          </strong>
+                          <span className="text-[10px] text-[#1b3728]/70 uppercase font-bold block">Opsi Cadangan</span>
+                          <strong className="text-xs text-[#1b3728]">{parsedBackup}</strong>
                         </div>
-                        {parsedBackup && (
-                          <div>
-                            <span className="text-[10px] text-[#1b3728]/70 uppercase font-bold block">Opsi Cadangan</span>
-                            <strong className="text-xs text-[#1b3728]">{parsedBackup}</strong>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    <div className={`p-3 rounded-xl border ${pureNote ? 'bg-amber-50/70 border-amber-200/60 text-amber-900' : 'bg-stone-50 border-stone-200 text-stone-500'}`}>
-                      <span className={`font-bold text-[10px] uppercase block ${pureNote ? 'text-amber-800' : 'text-stone-400'}`}>
-                        Catatan Tambahan:
-                      </span>
-                      <p className="italic text-[11px] mt-0.5">
-                        {pureNote ? `"${pureNote}"` : 'Tidak ada catatan tambahan'}
-                      </p>
+                      )}
                     </div>
-                  </>
+                  )}
+
+                  {pureNote && (
+                    <div className="p-3 bg-amber-50/70 border border-amber-200/60 rounded-xl text-amber-900">
+                      <span className="font-bold text-[10px] uppercase block text-amber-800">Catatan Khusus:</span>
+                      <p className="italic text-[11px] mt-0.5">&quot;{pureNote}&quot;</p>
+                    </div>
+                  )}
+                  <div className={`p-3 rounded-xl border ${pureNote ? 'bg-amber-50/70 border-amber-200/60 text-amber-900' : 'bg-stone-50 border-stone-200 text-stone-500'}`}>
+                    <span className={`font-bold text-[10px] uppercase block ${pureNote ? 'text-amber-800' : 'text-stone-400'}`}>
+                      Catatan Tambahan:
+                    </span>
+                    <p className="italic text-[11px] mt-0.5">
+                      {pureNote ? `"${pureNote}"` : 'Tidak ada catatan tambahan'}
+                    </p>
+                  </div>
+                </>
                 );
               })()}
 
-              <div>
-                <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider block mb-2">
-                  Rincian Menu ({detailOrder.items?.length || 0} item)
-                </span>
-                <div className="divide-y divide-stone-150 border border-stone-200 rounded-xl overflow-hidden bg-white">
-                  {detailOrder.items && detailOrder.items.length > 0 ? (
-                    detailOrder.items.map((item, idx) => (
-                      <div key={idx} className="p-3 flex items-start justify-between gap-3 bg-white hover:bg-stone-50/60 transition-colors">
-                        <div className="flex items-start gap-2.5 min-w-0">
-                          <input
-                            type="checkbox"
-                            checked={Boolean(item.checked)}
-                            onChange={() => handleToggleItemCheck(detailOrder.id, item.id)}
-                            className="w-4 h-4 rounded text-[#1b3728] border-stone-300 mt-0.5 cursor-pointer accent-[#1b3728]"
-                            title="Centang jika menu ini sudah diantar ke meja"
-                          />
-                          <div className="min-w-0">
-                            <div className={`font-bold ${item.checked ? 'line-through text-stone-400' : 'text-stone-900'}`}>
-                              <span className="text-[#1b3728] font-black mr-1.5">{item.quantity}x</span>
-                              {item.item_name}
+                <div>
+                  <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider block mb-2">
+                    Rincian Menu ({detailOrder.items?.length || 0} item)
+                  </span>
+                  <div className="divide-y divide-stone-150 border border-stone-200 rounded-xl overflow-hidden bg-white">
+                    {detailOrder.items && detailOrder.items.length > 0 ? (
+                      detailOrder.items.map((item, idx) => (
+                        <div key={idx} className="p-3 flex items-start justify-between gap-3 bg-white hover:bg-stone-50/60 transition-colors">
+                          <div className="flex items-start gap-2.5 min-w-0">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(item.checked)}
+                              onChange={() => handleToggleItemCheck(detailOrder.id, item.id)}
+                              className="w-4 h-4 rounded text-[#1b3728] border-stone-300 mt-0.5 cursor-pointer accent-[#1b3728]"
+                              title="Centang jika menu ini sudah diantar ke meja"
+                            />
+                            <div className="min-w-0">
+                              <div className={`font-bold ${item.checked ? 'line-through text-stone-400' : 'text-stone-900'}`}>
+                                <span className="text-[#1b3728] font-black mr-1.5">{item.quantity}x</span>
+                                {item.item_name}
+                              </div>
+                              {item.selected_variants && item.selected_variants.length > 0 && (
+                                <p className="text-[10px] text-stone-500 mt-0.5">
+                                  {item.selected_variants.map(v => v.chosen.name).join(', ')}
+                                </p>
+                              )}
+                              {item.notes && (
+                                <p className="text-[10px] text-amber-700 italic mt-0.5">Note: {item.notes}</p>
+                              )}
                             </div>
-                            {item.selected_variants && item.selected_variants.length > 0 && (
-                              <p className="text-[10px] text-stone-500 mt-0.5">
-                                {item.selected_variants.map(v => v.chosen.name).join(', ')}
-                              </p>
-                            )}
-                            {item.notes && (
-                              <p className="text-[10px] text-amber-700 italic mt-0.5">Note: {item.notes}</p>
-                            )}
                           </div>
+                          <span className="font-mono font-bold text-stone-800 text-[11px] whitespace-nowrap">
+                            Rp {item.subtotal.toLocaleString('id-ID')}
+                          </span>
                         </div>
-                        <span className="font-mono font-bold text-stone-800 text-[11px] whitespace-nowrap">
-                          Rp {item.subtotal.toLocaleString('id-ID')}
-                        </span>
+                      ))
+                    ) : (
+                      <div className="p-4 text-center text-stone-400 italic">Tidak ada rincian item pre-order</div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between p-3 bg-stone-50 rounded-xl border border-stone-200">
+                  <span className="font-bold text-stone-700">Total Tagihan</span>
+                  <span className="font-serif font-black text-[#c87a58] text-base">
+                    Rp {detailOrder.total_amount.toLocaleString('id-ID')}
+                  </span>
+                </div>
+
+                {/* Checkbox Majoo POS */}
+                <label className="flex items-center gap-2 cursor-pointer bg-stone-50 hover:bg-stone-100 p-3 rounded-xl border border-stone-200 transition-colors select-none">
+                  <input
+                    type="checkbox"
+                    checked={detailOrder.majoo_recorded}
+                    onChange={() => {
+                      handleToggleMajoo(detailOrder.id, detailOrder.majoo_recorded);
+                      setDetailOrder(prev => prev ? { ...prev, majoo_recorded: !prev.majoo_recorded } : null);
+                    }}
+                    className="w-4 h-4 rounded text-emerald-600 focus:ring-0 cursor-pointer"
+                  />
+                  <div className="flex-1">
+                    <span className="font-bold text-stone-800 text-xs block">Catat ke Majoo POS</span>
+                    <span className="text-[10px] text-stone-400 block">Centang jika transaksi sudah diinput manual ke mesin kasir Majoo</span>
+                  </div>
+                  {detailOrder.majoo_recorded && (
+                    <Check className="w-4 h-4 text-emerald-600 font-bold" />
+                  )}
+                </label>
+              </div>
+
+              <div className="p-3.5 bg-stone-100 border-t border-stone-200 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    handlePrint(detailOrder);
+                  }}
+                  className="bg-stone-900 hover:bg-black text-white text-xs font-bold px-4 py-2 rounded-xl flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Print Struk</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setDetailOrder(null)}
+                  className="border border-stone-300 hover:bg-white text-stone-700 text-xs font-bold px-4 py-2 rounded-xl transition-colors cursor-pointer"
+                >
+                  Tutup
+                </button>
+              </div>
+            </div>
+          </div>
+      )}
+
+          {/* ======================================================== */}
+          {/* MODAL KONFIRMASI HAPUS PESANAN 2 LANGKAH                 */}
+          {/* ======================================================== */}
+          {deletingOrder && (
+            <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4">
+              <div className="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-stone-200 animate-in fade-in zoom-in-95 duration-150">
+                <div className="p-5 bg-rose-700 text-white flex items-center justify-between">
+                  <div>
+                    <span className="text-[10px] font-mono uppercase tracking-widest text-rose-200 block">
+                      KONFIRMASI LANGKAH {deleteStep} DARI 2
+                    </span>
+                    <h3 className="font-serif font-bold text-base">
+                      {deleteStep === 1 ? 'Hapus Pesanan Ini?' : 'Konfirmasi Akhir Penghapusan'}
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeletingOrder(null);
+                      setDeleteStep(1);
+                      setDeleteConfirmText('');
+                    }}
+                    className="p-1.5 rounded-xl text-rose-200 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <div className="p-6 space-y-4 text-xs text-stone-800">
+                  {/* Info Pesanan */}
+                  <div className="p-3.5 rounded-2xl bg-stone-50 border border-stone-200 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono font-bold text-stone-900">#{deletingOrder.order_number}</span>
+                      <span className="px-2 py-0.5 rounded-md bg-stone-200 text-stone-800 font-bold text-[10px]">
+                        {deletingOrder.table_number}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-stone-600">
+                      <span>Pelanggan: <strong className="text-stone-900">{deletingOrder.customer_name}</strong></span>
+                      <span className="font-mono font-bold text-stone-900">
+                        Rp {deletingOrder.total_amount.toLocaleString('id-ID')}
+                      </span>
+                    </div>
+                  </div>
+
+                  {deleteStep === 1 ? (
+                    <div className="space-y-3">
+                      <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 flex items-start gap-2.5">
+                        <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                        <p className="leading-relaxed">
+                          Pesanan yang dihapus akan <strong>hilang permanen</strong> dari dashboard kasir, rekap harian, database, serta layar status pelanggan.
+                        </p>
                       </div>
-                    ))
+
+                      <div className="flex items-center justify-end gap-2.5 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => setDeletingOrder(null)}
+                          className="px-4 py-2.5 rounded-xl border border-stone-200 hover:bg-stone-50 text-stone-700 font-bold cursor-pointer"
+                        >
+                          Batal
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteStep(2)}
+                          className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold flex items-center gap-1.5 shadow-sm cursor-pointer"
+                        >
+                          <span>Lanjutkan Hapus</span>
+                          <ChevronRight className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
                   ) : (
-                    <div className="p-4 text-center text-stone-400 italic">Tidak ada rincian item pre-order</div>
+                    <div className="space-y-3">
+                      <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 space-y-2">
+                        <p className="font-bold">Langkah Terakhir — Tindakan Tidak Dapat Dibatalkan!</p>
+                        <p>
+                          Ketik kata <strong className="font-mono bg-rose-100 px-1.5 py-0.5 rounded">HAPUS</strong> di bawah ini untuk mengonfirmasi penghapusan permanen.
+                        </p>
+                      </div>
+
+                      <input
+                        type="text"
+                        value={deleteConfirmText}
+                        onChange={(e) => setDeleteConfirmText(e.target.value)}
+                        placeholder="Ketik HAPUS di sini..."
+                        autoFocus
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-rose-300 text-xs font-mono font-bold text-stone-900 focus:outline-none focus:border-rose-600 bg-white"
+                      />
+
+                      <div className="flex items-center justify-between gap-2.5 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDeleteStep(1);
+                            setDeleteConfirmText('');
+                          }}
+                          className="px-4 py-2.5 rounded-xl border border-stone-200 hover:bg-stone-50 text-stone-700 font-bold cursor-pointer"
+                        >
+                          Kembali
+                        </button>
+                        <button
+                          type="button"
+                          disabled={deleteConfirmText.trim().toUpperCase() !== 'HAPUS' || isDeletingOrder}
+                          onClick={executeDeleteOrder}
+                          className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                          <span>{isDeletingOrder ? 'Menghapus...' : 'Ya, Hapus Permanen'}</span>
+                        </button>
+                      </div>
+                    </div>
                   )}
                 </div>
               </div>
-
-              <div className="flex items-center justify-between p-3 bg-stone-50 rounded-xl border border-stone-200">
-                <span className="font-bold text-stone-700">Total Tagihan</span>
-                <span className="font-serif font-black text-[#c87a58] text-base">
-                  Rp {detailOrder.total_amount.toLocaleString('id-ID')}
-                </span>
-              </div>
-
-              {/* Checkbox Majoo POS */}
-              <label className="flex items-center gap-2 cursor-pointer bg-stone-50 hover:bg-stone-100 p-3 rounded-xl border border-stone-200 transition-colors select-none">
-                <input
-                  type="checkbox"
-                  checked={detailOrder.majoo_recorded}
-                  onChange={() => {
-                    handleToggleMajoo(detailOrder.id, detailOrder.majoo_recorded);
-                    setDetailOrder(prev => prev ? { ...prev, majoo_recorded: !prev.majoo_recorded } : null);
-                  }}
-                  className="w-4 h-4 rounded text-emerald-600 focus:ring-0 cursor-pointer"
-                />
-                <div className="flex-1">
-                  <span className="font-bold text-stone-800 text-xs block">Catat ke Majoo POS</span>
-                  <span className="text-[10px] text-stone-400 block">Centang jika transaksi sudah diinput manual ke mesin kasir Majoo</span>
-                </div>
-                {detailOrder.majoo_recorded && (
-                  <Check className="w-4 h-4 text-emerald-600 font-bold" />
-                )}
-              </label>
             </div>
+          )}
 
-            <div className="p-3.5 bg-stone-100 border-t border-stone-200 flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  handlePrint(detailOrder);
-                }}
-                className="bg-stone-900 hover:bg-black text-white text-xs font-bold px-4 py-2 rounded-xl flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>Print Struk</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setDetailOrder(null)}
-                className="border border-stone-300 hover:bg-white text-stone-700 text-xs font-bold px-4 py-2 rounded-xl transition-colors cursor-pointer"
-              >
-                Tutup
-              </button>
-            </div>
+          {/* HIDDEN PRINT RECEIPT COMPONENT */}
+          <div id="print-receipt-container">
+            {printingOrder && <ReceiptPrint order={printingOrder} />}
           </div>
         </div>
-      )}
-
-      {/* ======================================================== */}
-      {/* MODAL KONFIRMASI HAPUS PESANAN 2 LANGKAH                 */}
-      {/* ======================================================== */}
-      {deletingOrder && (
-        <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-stone-200 animate-in fade-in zoom-in-95 duration-150">
-            <div className="p-5 bg-rose-700 text-white flex items-center justify-between">
-              <div>
-                <span className="text-[10px] font-mono uppercase tracking-widest text-rose-200 block">
-                  KONFIRMASI LANGKAH {deleteStep} DARI 2
-                </span>
-                <h3 className="font-serif font-bold text-base">
-                  {deleteStep === 1 ? 'Hapus Pesanan Ini?' : 'Konfirmasi Akhir Penghapusan'}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setDeletingOrder(null);
-                  setDeleteStep(1);
-                  setDeleteConfirmText('');
-                }}
-                className="p-1.5 rounded-xl text-rose-200 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="p-6 space-y-4 text-xs text-stone-800">
-              {/* Info Pesanan */}
-              <div className="p-3.5 rounded-2xl bg-stone-50 border border-stone-200 space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono font-bold text-stone-900">#{deletingOrder.order_number}</span>
-                  <span className="px-2 py-0.5 rounded-md bg-stone-200 text-stone-800 font-bold text-[10px]">
-                    {deletingOrder.table_number}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-stone-600">
-                  <span>Pelanggan: <strong className="text-stone-900">{deletingOrder.customer_name}</strong></span>
-                  <span className="font-mono font-bold text-stone-900">
-                    Rp {deletingOrder.total_amount.toLocaleString('id-ID')}
-                  </span>
-                </div>
-              </div>
-
-              {deleteStep === 1 ? (
-                <div className="space-y-3">
-                  <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 flex items-start gap-2.5">
-                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                    <p className="leading-relaxed">
-                      Pesanan yang dihapus akan <strong>hilang permanen</strong> dari dashboard kasir, rekap harian, database, serta layar status pelanggan.
-                    </p>
-                  </div>
-
-                  <div className="flex items-center justify-end gap-2.5 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => setDeletingOrder(null)}
-                      className="px-4 py-2.5 rounded-xl border border-stone-200 hover:bg-stone-50 text-stone-700 font-bold cursor-pointer"
-                    >
-                      Batal
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeleteStep(2)}
-                      className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold flex items-center gap-1.5 shadow-sm cursor-pointer"
-                    >
-                      <span>Lanjutkan Hapus</span>
-                      <ChevronRight className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 space-y-2">
-                    <p className="font-bold">Langkah Terakhir — Tindakan Tidak Dapat Dibatalkan!</p>
-                    <p>
-                      Ketik kata <strong className="font-mono bg-rose-100 px-1.5 py-0.5 rounded">HAPUS</strong> di bawah ini untuk mengonfirmasi penghapusan permanen.
-                    </p>
-                  </div>
-
-                  <input
-                    type="text"
-                    value={deleteConfirmText}
-                    onChange={(e) => setDeleteConfirmText(e.target.value)}
-                    placeholder="Ketik HAPUS di sini..."
-                    autoFocus
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-rose-300 text-xs font-mono font-bold text-stone-900 focus:outline-none focus:border-rose-600 bg-white"
-                  />
-
-                  <div className="flex items-center justify-between gap-2.5 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDeleteStep(1);
-                        setDeleteConfirmText('');
-                      }}
-                      className="px-4 py-2.5 rounded-xl border border-stone-200 hover:bg-stone-50 text-stone-700 font-bold cursor-pointer"
-                    >
-                      Kembali
-                    </button>
-                    <button
-                      type="button"
-                      disabled={deleteConfirmText.trim().toUpperCase() !== 'HAPUS' || isDeletingOrder}
-                      onClick={executeDeleteOrder}
-                      className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                      <span>{isDeletingOrder ? 'Menghapus...' : 'Ya, Hapus Permanen'}</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* HIDDEN PRINT RECEIPT COMPONENT */}
-      <div id="print-receipt-container">
-        {printingOrder && <ReceiptPrint order={printingOrder} />}
-      </div>
-    </div>
-  );
+      );
 }
 
-function formatOrderNumber(num: string) {
+      function formatOrderNumber(num: string) {
   const parts = num.split('-');
-  if (parts.length === 3) {
+      if (parts.length === 3) {
     return `#${parts[0]}-${parts[2]}`;
   }
-  return `#${num}`;
+      return `#${num}`;
 }
 
-function formatOrderTime(createdAt: string): { 
-  displayDate: string; 
-  timeStr: string;
-  timeAgo: string; 
-  isToday: boolean;
-  isRecent: boolean;
-  diffMinutes: number;
+      function formatOrderTime(createdAt: string): {
+        displayDate: string;
+      timeStr: string;
+      timeAgo: string;
+      isToday: boolean;
+      isRecent: boolean;
+      diffMinutes: number;
 } {
-  if (!createdAt) return { displayDate: '-', timeStr: '-', timeAgo: '', isToday: false, isRecent: false, diffMinutes: 0 };
-  const d = new Date(createdAt);
-  if (isNaN(d.getTime())) return { displayDate: '-', timeStr: '-', timeAgo: '', isToday: false, isRecent: false, diffMinutes: 0 };
+  if (!createdAt) return {displayDate: '-', timeStr: '-', timeAgo: '', isToday: false, isRecent: false, diffMinutes: 0 };
+      const d = new Date(createdAt);
+      if (isNaN(d.getTime())) return {displayDate: '-', timeStr: '-', timeAgo: '', isToday: false, isRecent: false, diffMinutes: 0 };
 
-  const diffMs = Math.max(0, Date.now() - d.getTime());
-  const diffMinutes = Math.floor(diffMs / (1000 * 60));
-  const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
+      const diffMs = Math.max(0, Date.now() - d.getTime());
+      const diffMinutes = Math.floor(diffMs / (1000 * 60));
+      const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
 
-  const orderWitaDate = getWitaDateStr(d);
-  const todayWitaDate = getWitaDateStr();
-  const yesterdayWitaDate = getWitaDateStr(undefined, -1);
+      const orderWitaDate = getWitaDateStr(d);
+      const todayWitaDate = getWitaDateStr();
+      const yesterdayWitaDate = getWitaDateStr(undefined, -1);
 
-  const isToday = orderWitaDate === todayWitaDate;
-  const isYesterday = orderWitaDate === yesterdayWitaDate;
+      const isToday = orderWitaDate === todayWitaDate;
+      const isYesterday = orderWitaDate === yesterdayWitaDate;
 
-  const timeStr = formatWitaTime(d).replace(':', '.');
+      const timeStr = formatWitaTime(d).replace(':', '.');
 
-  let dateLabel = '';
-  if (isToday) {
-    dateLabel = 'Hari Ini';
+      let dateLabel = '';
+      if (isToday) {
+        dateLabel = 'Hari Ini';
   } else if (isYesterday) {
-    dateLabel = 'Kemarin';
+        dateLabel = 'Kemarin';
   } else {
-    dateLabel = d.toLocaleDateString('id-ID', { timeZone: 'Asia/Makassar', day: 'numeric', month: 'short' });
+        dateLabel = d.toLocaleDateString('id-ID', { timeZone: 'Asia/Makassar', day: 'numeric', month: 'short' });
   }
 
-  let timeAgo = '';
-  if (diffMinutes < 2) {
-    timeAgo = 'Baru saja';
+      let timeAgo = '';
+      if (diffMinutes < 2) {
+        timeAgo = 'Baru saja';
   } else if (diffMinutes < 60) {
-    timeAgo = `${diffMinutes} mnt lalu`;
+        timeAgo = `${diffMinutes} mnt lalu`;
   } else if (diffHours < 24 && isToday) {
-    timeAgo = `${diffHours} jam lalu`;
+        timeAgo = `${diffHours} jam lalu`;
   } else if (isYesterday) {
-    timeAgo = 'Kemarin';
+        timeAgo = 'Kemarin';
   } else {
-    timeAgo = d.toLocaleDateString('id-ID', { timeZone: 'Asia/Makassar', day: 'numeric', month: 'short' });
+        timeAgo = d.toLocaleDateString('id-ID', { timeZone: 'Asia/Makassar', day: 'numeric', month: 'short' });
   }
 
-  const isRecent = diffMinutes < 30 && isToday;
+      const isRecent = diffMinutes < 30 && isToday;
 
-  return {
-    displayDate: `${dateLabel}, ${timeStr}`,
-    timeStr,
-    timeAgo,
-    isToday,
-    isRecent,
-    diffMinutes,
+      return {
+        displayDate: `${dateLabel}, ${timeStr}`,
+      timeStr,
+      timeAgo,
+      isToday,
+      isRecent,
+      diffMinutes,
   };
 }
 
-function formatSchedule(order: Order) {
+      function formatSchedule(order: Order) {
   if (order.order_type === 'reservation') {
     const raw = order.reservation_date || '';
-    if (raw.includes('T')) {
+      if (raw.includes('T')) {
       const [d, t] = raw.split('T');
       const parts = d.split('-');
       const monthNames = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -1565,44 +1567,44 @@ function formatSchedule(order: Order) {
       const formattedDate = `${day} ${monthNames[monthIdx] || parts[1]}`;
       return `${formattedDate} · ${t} · ${order.guest_count || 4} tamu`;
     }
-    return `${raw || 'Hari ini'} · ${order.guest_count || 4} tamu`;
+      return `${raw || 'Hari ini'} · ${order.guest_count || 4} tamu`;
   }
-  const timeStr = formatWitaTime(order.created_at);
-  return `${order.items?.length || 0} menu · ${timeStr}`;
+      const timeStr = formatWitaTime(order.created_at);
+      return `${order.items?.length || 0} menu · ${timeStr}`;
 }
 
-function getStatusPillStyle(status: OrderStatus, isQris: boolean) {
+      function getStatusPillStyle(status: OrderStatus, isQris: boolean) {
   switch (status) {
     case 'pending_payment':
       return isQris
-        ? 'bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-100'
-        : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100';
-    case 'confirmed':
+      ? 'bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-100'
+      : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100';
+      case 'confirmed':
       return 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100';
-    case 'processing':
+      case 'processing':
       return 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100';
-    case 'completed':
+      case 'completed':
       return 'bg-stone-100 text-stone-600 border-stone-200 hover:bg-stone-200';
-    case 'cancelled':
+      case 'cancelled':
       return 'bg-stone-100 text-stone-400 border-stone-200 hover:bg-stone-200';
-    default:
+      default:
       return 'bg-stone-100 text-stone-600 border-stone-200';
   }
 }
 
-function matchStatusBadge(status: OrderStatus) {
+      function matchStatusBadge(status: OrderStatus) {
   switch (status) {
     case 'pending_payment':
       return 'bg-amber-50 text-amber-800 border-amber-300';
-    case 'confirmed':
+      case 'confirmed':
       return 'bg-blue-50 text-blue-700 border-blue-200';
-    case 'processing':
+      case 'processing':
       return 'bg-orange-50 text-orange-700 border-orange-200';
-    case 'completed':
+      case 'completed':
       return 'bg-emerald-50 text-emerald-800 border-emerald-200';
-    case 'cancelled':
+      case 'cancelled':
       return 'bg-stone-100 text-stone-600 border-stone-200';
-    default:
+      default:
       return 'bg-stone-100 text-stone-600 border-stone-200';
   }
 }

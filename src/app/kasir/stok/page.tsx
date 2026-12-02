@@ -22,6 +22,13 @@ export default function StokDessertPage() {
   const [editedStock, setEditedStock] = useState<Record<string, number>>({});
   const [session, setSession] = useState<any>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [isAddMenuOpen, setIsAddMenuOpen] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newCategory, setNewCategory] = useState('Dessert & Pastry');
+  const [newPrice, setNewPrice] = useState('');
+  const [newDesc, setNewDesc] = useState('');
+  const [newImageUrl, setNewImageUrl] = useState('');
+  const [isCreating, setIsCreating] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -194,14 +201,24 @@ export default function StokDessertPage() {
                   Perbarui stok manual sebelum dan selama shift
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={handleExportExcel}
-                className="px-3.5 py-2 rounded-xl bg-white hover:bg-stone-50 border border-stone-200 text-stone-800 text-xs font-bold flex items-center gap-1.5 shadow-2xs cursor-pointer self-start sm:self-auto"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Cetak ke Excel</span>
-              </button>
+              <div className="flex items-center gap-2 self-start sm:self-auto">
+                <button
+                  type="button"
+                  onClick={() => setIsAddMenuOpen(true)}
+                  className="px-3.5 py-2 rounded-xl bg-[#c87a58] hover:bg-[#b86948] text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Tambah Menu</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportExcel}
+                  className="px-3.5 py-2 rounded-xl bg-white hover:bg-stone-50 border border-stone-200 text-stone-800 text-xs font-bold flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Cetak ke Excel</span>
+                </button>
+              </div>
             </div>
 
             <div className="overflow-x-auto border border-stone-150 rounded-2xl">
@@ -289,6 +306,125 @@ export default function StokDessertPage() {
           </div>
         </main>
       </div>
+
+      {/* Modal Tambah Menu Sederhana (Tanpa Bahan Baku/BOM) */}
+      {isAddMenuOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setIsAddMenuOpen(false)}
+        >
+          <form
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!newName.trim() || !newPrice) return;
+              setIsCreating(true);
+              try {
+                await CafeStore.addMenuItemWithRecipe(
+                  {
+                    name: newName.trim(),
+                    category_id: newCategory,
+                    price: Number(newPrice),
+                    description: newDesc.trim() || `${newName.trim()} spesial Aruna`,
+                    image_url: newImageUrl.trim() || '/aruna-logo.jpg',
+                    is_available: true,
+                  },
+                  []
+                );
+                setNewName('');
+                setNewPrice('');
+                setNewDesc('');
+                setNewImageUrl('');
+                setIsAddMenuOpen(false);
+                setFeedback('Menu baru berhasil ditambahkan.');
+                setTimeout(() => setFeedback(null), 3500);
+                await loadData(true);
+              } finally {
+                setIsCreating(false);
+              }
+            }}
+            className="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-stone-200"
+          >
+            <h3 className="text-lg font-serif font-bold text-stone-900">Tambah Menu Baru</h3>
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block font-bold text-stone-700 mb-1">Nama Menu *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Contoh: Butter Croissant"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-stone-200 text-stone-900 focus:border-[#1b3728] focus:outline-none"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-stone-700 mb-1">Kategori *</label>
+                  <select
+                    value={newCategory}
+                    onChange={(e) => setNewCategory(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-stone-200 text-stone-900 bg-white focus:border-[#1b3728] focus:outline-none"
+                  >
+                    <option value="Dessert & Pastry">Dessert &amp; Pastry</option>
+                    <option value="Mie & Makanan Utama">Mie &amp; Makanan Utama</option>
+                    <option value="Dimsum & Gorengan">Dimsum &amp; Gorengan</option>
+                    <option value="Minuman Segar">Minuman Segar</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-stone-700 mb-1">Harga (Rp) *</label>
+                  <input
+                    type="number"
+                    required
+                    min={1000}
+                    placeholder="25000"
+                    value={newPrice}
+                    onChange={(e) => setNewPrice(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-stone-200 text-stone-900 focus:border-[#1b3728] focus:outline-none"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block font-bold text-stone-700 mb-1">Deskripsi Singkat</label>
+                <input
+                  type="text"
+                  placeholder="Opsional..."
+                  value={newDesc}
+                  onChange={(e) => setNewDesc(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-stone-200 text-stone-900 focus:border-[#1b3728] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-stone-700 mb-1">URL Foto (Opsional)</label>
+                <input
+                  type="url"
+                  placeholder="https://..."
+                  value={newImageUrl}
+                  onChange={(e) => setNewImageUrl(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-stone-200 text-stone-900 focus:border-[#1b3728] focus:outline-none"
+                />
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setIsAddMenuOpen(false)}
+                className="px-4 py-2 rounded-xl border border-stone-200 text-stone-700 text-xs font-bold cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={isCreating}
+                className="px-4 py-2 rounded-xl bg-[#1b3728] hover:bg-[#152c20] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                {isCreating ? 'Menyimpan...' : 'Simpan Menu'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }
