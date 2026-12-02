@@ -569,9 +569,19 @@ export default function TableQRGeneratorPage() {
                       </button>
                     </div>
 
-                    <span className="text-xs text-stone-500 font-medium">
-                      <strong className="text-stone-800 font-bold">{occupiedCount}</strong> dari {displayTables.length} meja terisi ({activeFloor})
-                    </span>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-stone-200 text-xs font-semibold text-stone-700 shadow-2xs">
+                        <span>Kosong:</span>
+                        <strong className="text-stone-900 font-black">{displayTables.length - occupiedCount}</strong>
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#dce7de] border border-[#b8cebc] text-xs font-semibold text-[#1b3728] shadow-2xs">
+                        <span>Terisi:</span>
+                        <strong className="font-black">{occupiedCount}</strong>
+                      </span>
+                      <span className="text-xs text-stone-400 font-medium">
+                        ({activeFloor})
+                      </span>
+                    </div>
                   </div>
 
                   {/* Indicator Bar Berdasarkan Lantai */}
