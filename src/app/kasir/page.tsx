@@ -712,11 +712,42 @@ export default function KasirDashboard() {
                             {isReservation ? 'Pre-order hidangan reservasi' : 'Tidak ada menu'}
                           </span>
                         )}
-                        {order.notes && (
-                          <div className="pt-1.5 mt-1 border-t border-stone-200/70 text-[10px] text-amber-800 italic">
-                            Catatan: &quot;{order.notes}&quot;
-                          </div>
-                        )}
+                        {order.notes && (() => {
+                          const rawNotes = order.notes || '';
+                          const areaMatch = rawNotes.match(/^Area:\s*([^(\[]+?)(?:\s*\(([^)]+)\))?(?:\s*\[Opsi cadangan:\s*([^\]]+)\])?(?:\.\s*Catatan:\s*([\s\S]*))?$/i);
+                          const parsedArea = areaMatch ? areaMatch[1]?.trim() : null;
+                          const parsedSlot = areaMatch ? areaMatch[2]?.trim() : null;
+                          const parsedBackup = areaMatch ? areaMatch[3]?.trim() : null;
+                          const pureNote = areaMatch ? (areaMatch[4]?.trim() || '') : rawNotes.trim();
+                          return (
+                            <div className="pt-2 mt-1.5 border-t border-stone-200/70 space-y-1.5">
+                              {(parsedArea || parsedSlot || parsedBackup) && (
+                                <div className="flex flex-wrap gap-1.5 text-[10px]">
+                                  {parsedArea && (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-stone-100 text-stone-700 font-medium border border-stone-200">
+                                      <span className="text-stone-400">Area:</span> {parsedArea}
+                                    </span>
+                                  )}
+                                  {parsedSlot && (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-stone-100 text-stone-700 font-medium border border-stone-200">
+                                      <span className="text-stone-400">Sesi:</span> {parsedSlot}
+                                    </span>
+                                  )}
+                                  {parsedBackup && (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 text-amber-800 font-medium border border-amber-200/70">
+                                      <span className="text-amber-600/80">Cadangan:</span> {parsedBackup}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                              {pureNote && (
+                                <div className="text-[10px] text-amber-800 italic">
+                                  Catatan: &quot;{pureNote}&quot;
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </div>
 
                       {/* Baris 4: Pembayaran & Bukti QRIS + Majoo POS */}
