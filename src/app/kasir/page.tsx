@@ -498,9 +498,9 @@ export default function KasirDashboard() {
                   </p>
                 </div>
 
-                {/* Filter Right: Search Input + Print Semua Button */}
-                <div className="flex items-center gap-2.5 w-full sm:w-auto">
-                  <div className="relative flex-1 sm:w-64">
+                {/* Filter Right: Search Input + Status Filter + Print Semua Button */}
+                <div className="flex items-center gap-2.5 w-full sm:w-auto flex-wrap sm:flex-nowrap">
+                  <div className="relative flex-1 sm:w-56">
                     <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
@@ -513,6 +513,23 @@ export default function KasirDashboard() {
                       className="w-full pl-9 pr-3 py-2 rounded-xl border border-stone-200 text-xs text-stone-800 placeholder:text-stone-400 outline-none focus:border-[#1b3728] bg-white shadow-2xs"
                     />
                   </div>
+
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => {
+                      setStatusFilter(e.target.value);
+                      setCurrentPage(1);
+                    }}
+                    className="px-3 py-2 rounded-xl border border-stone-200 bg-white text-xs font-bold text-stone-700 outline-none focus:border-[#1b3728] shadow-2xs cursor-pointer"
+                    title="Filter berdasarkan status pesanan"
+                  >
+                    <option value="all">Semua Status</option>
+                    <option value="pending">Baru / Cek QRIS</option>
+                    <option value="confirmed">Terkonfirmasi</option>
+                    <option value="processing">Diproses</option>
+                    <option value="completed">Selesai</option>
+                    <option value="cancelled">Dibatalkan</option>
+                  </select>
 
                   <button
                     type="button"
@@ -622,6 +639,11 @@ export default function KasirDashboard() {
                           {isNewOrder && (
                             <span className="px-1.5 py-0.2 rounded bg-rose-600 text-white text-[9px] font-black uppercase tracking-wider">
                               BARU
+                            </span>
+                          )}
+                          {order.status === 'completed' && (
+                            <span className="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 border border-emerald-200 text-[9px] font-black uppercase tracking-wider">
+                              ✓ SELESAI
                             </span>
                           )}
                           <span className="px-2 py-0.5 rounded-md bg-stone-100 border border-stone-200/90 text-[11px] font-bold text-stone-800">
@@ -839,6 +861,11 @@ export default function KasirDashboard() {
                               {isNewOrder && (
                                 <span className="px-1.5 py-0.2 rounded bg-rose-600 text-white text-[9px] font-black uppercase tracking-wider">
                                   BARU
+                                </span>
+                              )}
+                              {order.status === 'completed' && (
+                                <span className="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 border border-emerald-200 text-[9px] font-black uppercase tracking-wider">
+                                  ✓ SELESAI
                                 </span>
                               )}
                             </div>
