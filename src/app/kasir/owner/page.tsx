@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { CafeStore } from '@/lib/store';
 import { Order } from '@/lib/types';
 import { RealtimeOrders } from '@/lib/realtime';
@@ -64,24 +65,19 @@ function formatShortDateId(dateStr: string): string {
   return `${d} ${MONTH_NAMES_ID[m - 1] || ''}`;
 }
 
-export default function AdminOwnerDashboard() {
+function AdminOwnerDashboardContent() {
+  const searchParams = useSearchParams();
   const [orders, setOrders] = useState<Order[]>(() => CafeStore.getInitialOrders());
   const [activeTab, setActiveTab] = useState<'ringkasan' | 'laporan' | 'keamanan'>('ringkasan');
 
   useEffect(() => {
-    const syncTabFromUrl = () => {
-      const params = new URLSearchParams(window.location.search);
-      const tab = params.get('tab');
-      if (tab === 'laporan' || tab === 'keamanan' || tab === 'ringkasan') {
-        setActiveTab(tab);
-      } else {
-        setActiveTab('ringkasan');
-      }
-    };
-    syncTabFromUrl();
-    window.addEventListener('popstate', syncTabFromUrl);
-    return () => window.removeEventListener('popstate', syncTabFromUrl);
-  }, []);
+    const tab = searchParams.get('tab');
+    if (tab === 'laporan' || tab === 'keamanan' || tab === 'ringkasan') {
+      setActiveTab(tab);
+    } else {
+      setActiveTab('ringkasan');
+    }
+  }, [searchParams]);
   const [trendRange, setTrendRange] = useState<'7d' | '14d'>('7d');
   const [filterPeriod, setFilterPeriod] = useState<'today' | 'week' | 'month' | 'all'>('month');
   const [filterMethod, setFilterMethod] = useState<'all' | 'cashier' | 'qris'>('all');
@@ -102,7 +98,7 @@ export default function AdminOwnerDashboard() {
       .then((d) => {
         if (d?.success && d.meta) setStaffMeta(d.meta);
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   useEffect(() => {
@@ -389,8 +385,8 @@ export default function AdminOwnerDashboard() {
               {activeTab === 'ringkasan'
                 ? 'Ringkasan Bisnis'
                 : activeTab === 'laporan'
-                ? 'Laporan Transaksi'
-                : 'Keamanan & Akses'}
+                  ? 'Laporan Transaksi'
+                  : 'Keamanan & Akses'}
             </h1>
             {activeTab === 'ringkasan' && (
               <p className="text-xs text-stone-500 mt-1">
@@ -413,33 +409,30 @@ export default function AdminOwnerDashboard() {
             <button
               type="button"
               onClick={() => setActiveTab('ringkasan')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                activeTab === 'ringkasan'
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${activeTab === 'ringkasan'
                   ? 'bg-[#244734] text-white shadow-xs'
                   : 'text-stone-600 hover:text-stone-900'
-              }`}
+                }`}
             >
               Ringkasan Bisnis
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('laporan')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                activeTab === 'laporan'
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${activeTab === 'laporan'
                   ? 'bg-[#244734] text-white shadow-xs'
                   : 'text-stone-600 hover:text-stone-900'
-              }`}
+                }`}
             >
               Laporan Transaksi
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('keamanan')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                activeTab === 'keamanan'
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${activeTab === 'keamanan'
                   ? 'bg-[#244734] text-white shadow-xs'
                   : 'text-stone-600 hover:text-stone-900'
-              }`}
+                }`}
             >
               Keamanan
             </button>
@@ -586,8 +579,8 @@ export default function AdminOwnerDashboard() {
                             {val === 0
                               ? '0'
                               : val >= 1_000_000
-                              ? `${(val / 1_000_000).toFixed(1).replace('.0', '')} jt`
-                              : `${Math.round(val / 1000)} rb`}
+                                ? `${(val / 1_000_000).toFixed(1).replace('.0', '')} jt`
+                                : `${Math.round(val / 1000)} rb`}
                           </text>
                         </g>
                       );
@@ -748,20 +741,20 @@ export default function AdminOwnerDashboard() {
                         o.status === 'pending_payment'
                           ? 'Pesanan Baru'
                           : o.status === 'confirmed'
-                          ? 'Terkonfirmasi'
-                          : o.status === 'processing'
-                          ? 'Diproses'
-                          : o.status === 'completed'
-                          ? 'Selesai'
-                          : 'Dibatalkan';
+                            ? 'Terkonfirmasi'
+                            : o.status === 'processing'
+                              ? 'Diproses'
+                              : o.status === 'completed'
+                                ? 'Selesai'
+                                : 'Dibatalkan';
                       const statusCls =
                         o.status === 'pending_payment'
                           ? 'bg-amber-50 text-amber-800'
                           : o.status === 'completed'
-                          ? 'bg-emerald-50 text-emerald-800'
-                          : o.status === 'cancelled'
-                          ? 'bg-rose-50 text-rose-700'
-                          : 'bg-sky-50 text-sky-800';
+                            ? 'bg-emerald-50 text-emerald-800'
+                            : o.status === 'cancelled'
+                              ? 'bg-rose-50 text-rose-700'
+                              : 'bg-sky-50 text-sky-800';
 
                       return (
                         <div key={o.id} className="py-3 flex items-center justify-between gap-3">
@@ -776,9 +769,7 @@ export default function AdminOwnerDashboard() {
                               <p className="text-[11px] text-stone-500 truncate">
                                 {isRes
                                   ? `Reservasi · ${formatWitaTime(o.created_at)}`
-                                  : `${(o.items || []).length} menu · ${
-                                      o.table_number ? `Meja ${o.table_number}` : 'Tanpa meja'
-                                    }`}
+                                  : `${(o.items || []).length} menu · ${o.table_number ? `Meja ${o.table_number}` : 'Tanpa meja'}`}
                               </p>
                             </div>
                           </div>
@@ -971,9 +962,8 @@ export default function AdminOwnerDashboard() {
                               <span className="text-stone-400">-</span>
                             ) : (
                               <span
-                                className={`inline-flex items-center gap-1 font-semibold ${
-                                  row.changePct >= 0 ? 'text-emerald-700' : 'text-rose-600'
-                                }`}
+                                className={`inline-flex items-center gap-1 font-semibold ${row.changePct >= 0 ? 'text-emerald-700' : 'text-rose-600'
+                                  }`}
                               >
                                 {row.changePct >= 0 ? (
                                   <TrendingUp className="w-3.5 h-3.5" />
@@ -1012,11 +1002,10 @@ export default function AdminOwnerDashboard() {
 
             {pwdFeedback && (
               <div
-                className={`p-3 rounded-xl text-xs font-medium flex items-center gap-2 ${
-                  pwdFeedback.type === 'success'
+                className={`p-3 rounded-xl text-xs font-medium flex items-center gap-2 ${pwdFeedback.type === 'success'
                     ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                     : 'bg-rose-50 text-rose-800 border border-rose-200'
-                }`}
+                  }`}
               >
                 <Check className="w-4 h-4 shrink-0" />
                 {pwdFeedback.text}
@@ -1095,5 +1084,13 @@ export default function AdminOwnerDashboard() {
         )}
       </main>
     </div>
+  );
+}
+
+export default function AdminOwnerDashboard() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-[#FAF9F6]" />}>
+      <AdminOwnerDashboardContent />
+    </Suspense>
   );
 }
