@@ -79,7 +79,12 @@ function AdminOwnerDashboardContent() {
     }
   }, [searchParams]);
   const [trendRange, setTrendRange] = useState<'7d' | '14d'>('7d');
-  const [filterPeriod, setFilterPeriod] = useState<'today' | 'week' | 'month' | 'all'>('month');
+  const [filterPeriod, setFilterPeriod] = useState<'today' | 'week' | 'month' | 'prev_month' | 'custom_month' | 'all'>('month');
+  const [selectedMonth, setSelectedMonth] = useState<string>(() => {
+    const today = getWitaDateOffset(0);
+    const [y, m] = today.slice(0, 7).split('-').map(Number);
+    return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+  });
   const [filterMethod, setFilterMethod] = useState<'all' | 'cashier' | 'qris'>('all');
 
   const [staffMeta, setStaffMeta] = useState<Record<'Shift Pagi' | 'Shift Malam' | 'Admin Owner', StaffMeta> | null>(null);
@@ -278,10 +283,12 @@ function AdminOwnerDashboardContent() {
       if (filterPeriod === 'today' && d !== todayStr) return false;
       if (filterPeriod === 'week' && !weekDates.has(d)) return false;
       if (filterPeriod === 'month' && !d.startsWith(monthPrefix)) return false;
+      if (filterPeriod === 'prev_month' && !d.startsWith(prevMonthPrefix)) return false;
+      if (filterPeriod === 'custom_month' && selectedMonth && !d.startsWith(selectedMonth)) return false;
       if (filterMethod !== 'all' && o.payment_method !== filterMethod) return false;
       return true;
     });
-  }, [validOrders, filterPeriod, filterMethod, todayStr, monthPrefix]);
+  }, [validOrders, filterPeriod, filterMethod, todayStr, monthPrefix, prevMonthPrefix, selectedMonth]);
 
   const reportSummary = useMemo(() => {
     let total = 0;
@@ -324,7 +331,15 @@ function AdminOwnerDashboardContent() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `laporan-transaksi-${todayStr}.csv`;
+    const suffix =
+      filterPeriod === 'prev_month'
+        ? prevMonthPrefix
+        : filterPeriod === 'custom_month'
+          ? selectedMonth
+          : filterPeriod === 'month'
+            ? monthPrefix
+            : todayStr;
+    a.download = `laporan-transaksi-${suffix}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -813,10 +828,24 @@ function AdminOwnerDashboardContent() {
                     <option value="today">Hari ini</option>
                     <option value="week">7 hari terakhir</option>
                     <option value="month">Bulan ini</option>
+                    <option value="prev_month">Bulan lalu</option>
+                    <option value="custom_month">Pilih bulan lain...</option>
                     <option value="all">Semua waktu</option>
                   </select>
                   <ChevronDown className="w-3.5 h-3.5 text-stone-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
+
+                {filterPeriod === 'custom_month' && (
+                  <input
+                    type="month"
+                    value={selectedMonth}
+                    max={monthPrefix}
+                    onChange={(e) => {
+                      if (e.target.value) setSelectedMonth(e.target.value);
+                    }}
+                    className="bg-white border border-stone-200 rounded-xl px-3 py-1.5 text-xs font-medium text-stone-700 focus:outline-none focus:border-[#244734] cursor-pointer"
+                  />
+                )}
 
                 <div className="relative">
                   <select
