@@ -372,7 +372,7 @@ function AdminOwnerDashboardContent() {
 
   return (
     <div className="min-h-screen bg-[#FAF9F6] text-stone-900 flex flex-col md:flex-row font-sans">
-      <AdminSidebar currentPath="/kasir/owner" />
+      <AdminSidebar currentPath={activeTab === 'laporan' ? '/kasir/owner?tab=laporan' : '/kasir/owner'} />
 
       <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full space-y-6">
         {/* Header */}
@@ -410,8 +410,8 @@ function AdminOwnerDashboardContent() {
               type="button"
               onClick={() => setActiveTab('ringkasan')}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${activeTab === 'ringkasan'
-                  ? 'bg-[#244734] text-white shadow-xs'
-                  : 'text-stone-600 hover:text-stone-900'
+                ? 'bg-[#244734] text-white shadow-xs'
+                : 'text-stone-600 hover:text-stone-900'
                 }`}
             >
               Ringkasan Bisnis
@@ -420,8 +420,8 @@ function AdminOwnerDashboardContent() {
               type="button"
               onClick={() => setActiveTab('laporan')}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${activeTab === 'laporan'
-                  ? 'bg-[#244734] text-white shadow-xs'
-                  : 'text-stone-600 hover:text-stone-900'
+                ? 'bg-[#244734] text-white shadow-xs'
+                : 'text-stone-600 hover:text-stone-900'
                 }`}
             >
               Laporan Transaksi
@@ -430,8 +430,8 @@ function AdminOwnerDashboardContent() {
               type="button"
               onClick={() => setActiveTab('keamanan')}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${activeTab === 'keamanan'
-                  ? 'bg-[#244734] text-white shadow-xs'
-                  : 'text-stone-600 hover:text-stone-900'
+                ? 'bg-[#244734] text-white shadow-xs'
+                : 'text-stone-600 hover:text-stone-900'
                 }`}
             >
               Keamanan
@@ -1003,8 +1003,8 @@ function AdminOwnerDashboardContent() {
             {pwdFeedback && (
               <div
                 className={`p-3 rounded-xl text-xs font-medium flex items-center gap-2 ${pwdFeedback.type === 'success'
-                    ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                    : 'bg-rose-50 text-rose-800 border border-rose-200'
+                  ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                  : 'bg-rose-50 text-rose-800 border border-rose-200'
                   }`}
               >
                 <Check className="w-4 h-4 shrink-0" />
