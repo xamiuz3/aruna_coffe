@@ -67,6 +67,21 @@ function formatShortDateId(dateStr: string): string {
 export default function AdminOwnerDashboard() {
   const [orders, setOrders] = useState<Order[]>(() => CafeStore.getInitialOrders());
   const [activeTab, setActiveTab] = useState<'ringkasan' | 'laporan' | 'keamanan'>('ringkasan');
+
+  useEffect(() => {
+    const syncTabFromUrl = () => {
+      const params = new URLSearchParams(window.location.search);
+      const tab = params.get('tab');
+      if (tab === 'laporan' || tab === 'keamanan' || tab === 'ringkasan') {
+        setActiveTab(tab);
+      } else {
+        setActiveTab('ringkasan');
+      }
+    };
+    syncTabFromUrl();
+    window.addEventListener('popstate', syncTabFromUrl);
+    return () => window.removeEventListener('popstate', syncTabFromUrl);
+  }, []);
   const [trendRange, setTrendRange] = useState<'7d' | '14d'>('7d');
   const [filterPeriod, setFilterPeriod] = useState<'today' | 'week' | 'month' | 'all'>('month');
   const [filterMethod, setFilterMethod] = useState<'all' | 'cashier' | 'qris'>('all');

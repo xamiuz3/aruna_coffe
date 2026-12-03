@@ -89,6 +89,14 @@ export function AdminSidebar({
 
   const isOwner = session?.role === 'owner';
   const navItems = [
+    ...(isOwner ? [
+      {
+        title: 'Ringkasan Bisnis',
+        shortTitle: 'Ringkasan',
+        href: '/kasir/owner',
+        icon: LayoutGrid,
+      }
+    ] : []),
     {
       title: 'Pesanan & Reservasi',
       shortTitle: 'Pesanan',
@@ -109,20 +117,21 @@ export function AdminSidebar({
       href: '/kasir/stok',
       icon: Layers,
     },
-    {
-      title: 'Rekap & Tutup Shift',
-      shortTitle: 'Rekap Shift',
-      href: '/kasir/histori',
-      icon: ReceiptText,
-    },
     ...(isOwner ? [
       {
-        title: 'Ringkasan Bisnis (Owner)',
-        shortTitle: 'Owner',
-        href: '/kasir/owner',
-        icon: CreditCard,
+        title: 'Laporan Transaksi',
+        shortTitle: 'Laporan',
+        href: '/kasir/owner?tab=laporan',
+        icon: ReceiptText,
       }
-    ] : [])
+    ] : [
+      {
+        title: 'Rekap & Tutup Shift',
+        shortTitle: 'Rekap Shift',
+        href: '/kasir/histori',
+        icon: ReceiptText,
+      }
+    ]),
   ];
 
   return (
