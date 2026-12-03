@@ -24,7 +24,8 @@ import {
   Coffee,
   MessageSquare,
   LayoutGrid,
-  FileText
+  FileText,
+  ShieldCheck
 } from 'lucide-react';
 
 interface AdminSidebarProps {
@@ -123,6 +124,12 @@ export function AdminSidebar({
         shortTitle: 'Laporan',
         href: '/kasir/owner?tab=laporan',
         icon: ReceiptText,
+      },
+      {
+        title: 'Keamanan & Akses',
+        shortTitle: 'Keamanan',
+        href: '/kasir/owner?tab=keamanan',
+        icon: ShieldCheck,
       }
     ] : [
       {

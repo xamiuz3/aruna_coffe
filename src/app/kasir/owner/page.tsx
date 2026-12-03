@@ -372,7 +372,15 @@ function AdminOwnerDashboardContent() {
 
   return (
     <div className="min-h-screen bg-[#FAF9F6] text-stone-900 flex flex-col md:flex-row font-sans">
-      <AdminSidebar currentPath={activeTab === 'laporan' ? '/kasir/owner?tab=laporan' : '/kasir/owner'} />
+      <AdminSidebar
+        currentPath={
+          activeTab === 'laporan'
+            ? '/kasir/owner?tab=laporan'
+            : activeTab === 'keamanan'
+              ? '/kasir/owner?tab=keamanan'
+              : '/kasir/owner'
+        }
+      />
 
       <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full space-y-6">
         {/* Header */}
@@ -404,39 +412,6 @@ function AdminOwnerDashboardContent() {
             )}
           </div>
 
-          {/* Sub-navigation Tabs */}
-          <div className="inline-flex bg-white border border-stone-200/80 rounded-xl p-1 shadow-xs self-start sm:self-auto">
-            <button
-              type="button"
-              onClick={() => setActiveTab('ringkasan')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${activeTab === 'ringkasan'
-                ? 'bg-[#244734] text-white shadow-xs'
-                : 'text-stone-600 hover:text-stone-900'
-                }`}
-            >
-              Ringkasan Bisnis
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('laporan')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${activeTab === 'laporan'
-                ? 'bg-[#244734] text-white shadow-xs'
-                : 'text-stone-600 hover:text-stone-900'
-                }`}
-            >
-              Laporan Transaksi
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('keamanan')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${activeTab === 'keamanan'
-                ? 'bg-[#244734] text-white shadow-xs'
-                : 'text-stone-600 hover:text-stone-900'
-                }`}
-            >
-              Keamanan
-            </button>
-          </div>
         </header>
 
         {/* TAB 1: RINGKASAN BISNIS */}
