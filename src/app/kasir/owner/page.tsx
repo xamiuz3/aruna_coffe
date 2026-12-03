@@ -1,20 +1,29 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import Link from 'next/link';
 import { CafeStore } from '@/lib/store';
 import { Order } from '@/lib/types';
 import { RealtimeOrders } from '@/lib/realtime';
 import { getWitaDateStr, formatWitaTime } from '@/lib/time';
 import { AdminSidebar } from '@/components/AdminSidebar';
-import { 
-  Download, 
-  Search,
+import {
+  Download,
   ShieldCheck,
-  ArrowUpRight,
+  ArrowRight,
   KeyRound,
   Eye,
   EyeOff,
-  Check
+  Check,
+  DollarSign,
+  Wallet,
+  BarChart3,
+  QrCode,
+  FileText,
+  TrendingUp,
+  TrendingDown,
+  Calendar,
+  ChevronDown,
 } from 'lucide-react';
 
 interface StaffMeta {
@@ -23,11 +32,45 @@ interface StaffMeta {
   updatedBy: string | null;
 }
 
+function formatCompactRp(amount: number): string {
+  if (amount >= 1_000_000) {
+    const jt = amount / 1_000_000;
+    return `Rp ${jt.toFixed(jt >= 100 ? 1 : 2).replace('.', ',')} jt`;
+  }
+  return `Rp ${amount.toLocaleString('id-ID')}`;
+}
+
+function formatFullRp(amount: number): string {
+  return `Rp ${amount.toLocaleString('id-ID')}`;
+}
+
+function calcPctChange(current: number, previous: number): number | null {
+  if (previous <= 0) return current > 0 ? 100 : null;
+  return ((current - previous) / previous) * 100;
+}
+
+function getWitaDateOffset(daysAgo: number): string {
+  const now = new Date();
+  const witaMs = now.getTime() + 8 * 60 * 60 * 1000 - daysAgo * 24 * 60 * 60 * 1000;
+  return new Date(witaMs).toISOString().slice(0, 10);
+}
+
+const DAY_NAMES_ID = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+const MONTH_NAMES_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+function formatShortDateId(dateStr: string): string {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  if (!y || !m || !d) return dateStr;
+  return `${d} ${MONTH_NAMES_ID[m - 1] || ''}`;
+}
+
 export default function AdminOwnerDashboard() {
   const [orders, setOrders] = useState<Order[]>(() => CafeStore.getInitialOrders());
+  const [activeTab, setActiveTab] = useState<'ringkasan' | 'laporan' | 'keamanan'>('ringkasan');
+  const [trendRange, setTrendRange] = useState<'7d' | '14d'>('7d');
   const [filterPeriod, setFilterPeriod] = useState<'today' | 'week' | 'month' | 'all'>('month');
   const [filterMethod, setFilterMethod] = useState<'all' | 'cashier' | 'qris'>('all');
-  const [searchQuery, setSearchQuery] = useState('');
+
   const [staffMeta, setStaffMeta] = useState<Record<'Shift Pagi' | 'Shift Malam' | 'Admin Owner', StaffMeta> | null>(null);
   const [pagiPwd, setPagiPwd] = useState('');
   const [malamPwd, setMalamPwd] = useState('');
@@ -40,11 +83,31 @@ export default function AdminOwnerDashboard() {
 
   useEffect(() => {
     fetch('/api/auth/staff-passwords', { cache: 'no-store' })
-      .then(r => (r.ok ? r.json() : null))
-      .then(d => {
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
         if (d?.success && d.meta) setStaffMeta(d.meta);
       })
       .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const load = () => CafeStore.getOrders(true).then(setOrders);
+    load();
+    const unsubscribeRealtime = RealtimeOrders.subscribe((event) => {
+      if (event.type === 'NEW_ORDER' || event.type === 'UPDATE_ORDER' || event.type === 'DELETE_ORDER') {
+        load();
+      }
+    });
+    const handleUpdate = () => load();
+    window.addEventListener('arjuna_store_updated', handleUpdate);
+    const poll = setInterval(() => {
+      if (!document.hidden) load();
+    }, 60000);
+    return () => {
+      clearInterval(poll);
+      unsubscribeRealtime();
+      window.removeEventListener('arjuna_store_updated', handleUpdate);
+    };
   }, []);
 
   const handleSaveKasirPassword = async (shift: 'Shift Pagi' | 'Shift Malam' | 'Admin Owner') => {
@@ -78,633 +141,944 @@ export default function AdminOwnerDashboard() {
     }
   };
 
-  useEffect(() => {
-    const load = () => CafeStore.getOrders(true).then(setOrders);
-    load();
-    const unsubscribeRealtime = RealtimeOrders.subscribe((event) => {
-      if (event.type === 'NEW_ORDER' || event.type === 'UPDATE_ORDER' || event.type === 'DELETE_ORDER') {
-        load();
-      }
-    });
-    const handleUpdate = () => load();
-    window.addEventListener('arjuna_store_updated', handleUpdate);
-    const poll = setInterval(() => {
-      if (!document.hidden) load();
-    }, 60000);
-    return () => {
-      clearInterval(poll);
-      unsubscribeRealtime();
-      window.removeEventListener('arjuna_store_updated', handleUpdate);
-    };
-  }, []);
+  const validOrders = useMemo(() => orders.filter((o) => o.status !== 'cancelled'), [orders]);
 
-  // Hanya hitung pesanan yang sudah terkonfirmasi / diproses / selesai (sinkron dengan Kasir & Rekap Shift)
-  const validOrders = orders.filter(
-    o => o.status === 'confirmed' || o.status === 'processing' || o.status === 'completed'
-  );
+  const todayStr = getWitaDateOffset(0);
+  const yesterdayStr = getWitaDateOffset(1);
+  const monthPrefix = todayStr.slice(0, 7);
 
-  const todayWita = getWitaDateStr();
-  const yesterdayWita = getWitaDateStr(undefined, -1);
-  const weekStartWita = getWitaDateStr(undefined, -6);
-  const prevWeekStartWita = getWitaDateStr(undefined, -13);
-  const currentMonthPrefix = todayWita.slice(0, 7);
+  // Previous month prefix
+  const prevMonthPrefix = useMemo(() => {
+    const [y, m] = monthPrefix.split('-').map(Number);
+    if (m === 1) return `${y - 1}-12`;
+    return `${y}-${String(m - 1).padStart(2, '0')}`;
+  }, [monthPrefix]);
 
-  const todayOrders = validOrders.filter(o => getWitaDateStr(o.created_at) === todayWita);
-  const yesterdayOrders = validOrders.filter(o => getWitaDateStr(o.created_at) === yesterdayWita);
-  const weekOrders = validOrders.filter(o => {
-    const dStr = getWitaDateStr(o.created_at);
-    return dStr >= weekStartWita && dStr <= todayWita;
-  });
-  const prevWeekOrders = validOrders.filter(o => {
-    const dStr = getWitaDateStr(o.created_at);
-    return dStr >= prevWeekStartWita && dStr < weekStartWita;
-  });
-  const monthOrders = validOrders.filter(o => getWitaDateStr(o.created_at).startsWith(currentMonthPrefix));
+  const kpi = useMemo(() => {
+    let todayRev = 0;
+    let yesterdayRev = 0;
+    let weekRev = 0;
+    let prevWeekRev = 0;
+    let monthRev = 0;
+    let prevMonthRev = 0;
 
-  const todayRevenue = todayOrders.reduce((sum, o) => sum + o.total_amount, 0);
-  const yesterdayRevenue = yesterdayOrders.reduce((sum, o) => sum + o.total_amount, 0);
-  const weekRevenue = weekOrders.reduce((sum, o) => sum + o.total_amount, 0);
-  const prevWeekRevenue = prevWeekOrders.reduce((sum, o) => sum + o.total_amount, 0);
-  const monthRevenue = monthOrders.reduce((sum, o) => sum + o.total_amount, 0);
+    const weekDates = new Set(Array.from({ length: 7 }, (_, i) => getWitaDateOffset(i)));
+    const prevWeekDates = new Set(Array.from({ length: 7 }, (_, i) => getWitaDateOffset(i + 7)));
 
-  const calcGrowthPct = (curr: number, prev: number) => {
-    if (prev === 0) return curr > 0 ? '+100%' : '0%';
-    const diff = ((curr - prev) / prev) * 100;
-    return `${diff >= 0 ? '+' : ''}${diff.toFixed(1)}%`;
-  };
-  const todayGrowth = calcGrowthPct(todayRevenue, yesterdayRevenue);
-  const weekGrowth = calcGrowthPct(weekRevenue, prevWeekRevenue);
+    for (const o of validOrders) {
+      const d = getWitaDateStr(o.created_at);
+      if (d === todayStr) todayRev += o.total_amount;
+      if (d === yesterdayStr) yesterdayRev += o.total_amount;
+      if (weekDates.has(d)) weekRev += o.total_amount;
+      if (prevWeekDates.has(d)) prevWeekRev += o.total_amount;
+      if (d.startsWith(monthPrefix)) monthRev += o.total_amount;
+      if (d.startsWith(prevMonthPrefix)) prevMonthRev += o.total_amount;
+    }
 
-  const totalCash = validOrders.filter(o => o.payment_method === 'cashier').reduce((s, o) => s + o.total_amount, 0);
-  const totalQris = validOrders.filter(o => o.payment_method === 'qris').reduce((s, o) => s + o.total_amount, 0);
-  const totalAllMethods = totalCash + totalQris;
-  const qrisPercentage = totalAllMethods > 0 ? Math.round((totalQris / totalAllMethods) * 100) : 0;
-  const cashPercentage = totalAllMethods > 0 ? 100 - qrisPercentage : 0;
-
-  // Tren 7 hari terakhir berbasis kalender WITA
-  const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
-  const rawTrend = Array.from({ length: 7 }, (_, idx) => {
-    const dStr = getWitaDateStr(undefined, -(6 - idx));
-    const dayIdx = new Date(`${dStr}T12:00:00+08:00`).getDay();
-    const amount = validOrders
-      .filter(o => getWitaDateStr(o.created_at) === dStr)
-      .reduce((s, o) => s + o.total_amount, 0);
-    return { day: dayNames[dayIdx], amount };
-  });
-  const maxTrendAmount = Math.max(...rawTrend.map(t => t.amount), 1);
-  const weeklyTrend = rawTrend.map(t => ({
-    ...t,
-    height: t.amount > 0 ? `${Math.max(12, Math.round((t.amount / maxTrendAmount) * 100))}%` : '4%',
-  }));
-  const avgDailyRevenue = Math.round(weekRevenue / 7);
-
-  // Filter pesanan sesuai periode aktif (WITA)
-  const periodFilteredOrders = validOrders.filter(o => {
-    const dStr = getWitaDateStr(o.created_at);
-    if (!dStr) return false;
-    if (filterPeriod === 'today') return dStr === todayWita;
-    if (filterPeriod === 'week') return dStr >= weekStartWita && dStr <= todayWita;
-    if (filterPeriod === 'month') return dStr.startsWith(currentMonthPrefix);
-    return true;
-  });
-
-  // Ringkasan harian
-  const groupedByDate = new Map<string, { dateKey: string; ordersCount: number; cash: number; nonCash: number; tax: number; total: number }>();
-  periodFilteredOrders.forEach(o => {
-    const key = getWitaDateStr(o.created_at);
-    if (!key) return;
-    const existing = groupedByDate.get(key) || { dateKey: key, ordersCount: 0, cash: 0, nonCash: 0, tax: 0, total: 0 };
-    existing.ordersCount += 1;
-    if (o.payment_method === 'cashier') existing.cash += o.total_amount;
-    else existing.nonCash += o.total_amount;
-    const orderTax = o.subtotal > 0 ? Math.max(0, o.total_amount - o.subtotal) : Math.round(o.total_amount / 11);
-    existing.tax += orderTax;
-    existing.total += o.total_amount;
-    groupedByDate.set(key, existing);
-  });
-
-  const sortedDailyEntries = Array.from(groupedByDate.entries()).sort((a, b) => b[0].localeCompare(a[0]));
-  const dailyReports = sortedDailyEntries.map(([, val], idx) => {
-    const prevEntry = sortedDailyEntries[idx + 1]?.[1];
-    const change = prevEntry ? calcGrowthPct(val.total, prevEntry.total) : (val.total > 0 ? '+100%' : '0%');
-    const displayDate = new Date(`${val.dateKey}T12:00:00+08:00`).toLocaleDateString('id-ID', {
-      timeZone: 'Asia/Makassar',
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
     return {
-      date: displayDate,
-      ordersCount: val.ordersCount,
-      cash: val.cash,
-      nonCash: val.nonCash,
-      tax: val.tax,
-      total: val.total,
-      change,
+      todayRev,
+      todayPct: calcPctChange(todayRev, yesterdayRev),
+      weekRev,
+      weekPct: calcPctChange(weekRev, prevWeekRev),
+      monthRev,
+      monthPct: calcPctChange(monthRev, prevMonthRev),
     };
-  });
+  }, [validOrders, todayStr, yesterdayStr, monthPrefix, prevMonthPrefix]);
 
-  // Rincian pembelian per transaksi untuk Owner
-  const detailPurchaseOrders = periodFilteredOrders
-    .filter(o => {
+  // Trend chart data (7 or 14 days)
+  const trendData = useMemo(() => {
+    const daysCount = trendRange === '7d' ? 7 : 14;
+    const points: { date: string; label: string; current: number; previous: number }[] = [];
+
+    for (let i = daysCount - 1; i >= 0; i--) {
+      const curDate = getWitaDateOffset(i);
+      const prevDate = getWitaDateOffset(i + daysCount);
+      const dt = new Date(`${curDate}T12:00:00Z`);
+      const label = daysCount === 7 ? DAY_NAMES_ID[dt.getUTCDay()] : formatShortDateId(curDate);
+
+      let current = 0;
+      let previous = 0;
+      for (const o of validOrders) {
+        const od = getWitaDateStr(o.created_at);
+        if (od === curDate) current += o.total_amount;
+        else if (od === prevDate) previous += o.total_amount;
+      }
+      points.push({ date: curDate, label, current, previous });
+    }
+    return points;
+  }, [validOrders, trendRange]);
+
+  // Payment method breakdown (Today, or fallback to all if today is 0? Let's show Today's transactions as in Figma "Total transaksi hari ini")
+  const paymentBreakdown = useMemo(() => {
+    const todayOrders = validOrders.filter((o) => getWitaDateStr(o.created_at) === todayStr);
+    let cashTotal = 0;
+    let qrisTotal = 0;
+    for (const o of todayOrders) {
+      if (o.payment_method === 'qris') qrisTotal += o.total_amount;
+      else cashTotal += o.total_amount;
+    }
+    const totalAmount = cashTotal + qrisTotal;
+    const cashPct = totalAmount > 0 ? Math.round((cashTotal / totalAmount) * 100) : 0;
+    const qrisPct = totalAmount > 0 ? 100 - cashPct : 0;
+    return {
+      count: todayOrders.length,
+      cashTotal,
+      qrisTotal,
+      cashPct,
+      qrisPct,
+    };
+  }, [validOrders, todayStr]);
+
+  // Recent orders (top 5)
+  const recentOrders = useMemo(() => {
+    return [...orders]
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+      .slice(0, 5);
+  }, [orders]);
+
+  // Top selling menu items (this month)
+  const topMenus = useMemo(() => {
+    const map = new Map<string, { name: string; qty: number }>();
+    let totalQty = 0;
+    for (const o of validOrders) {
+      if (!getWitaDateStr(o.created_at).startsWith(monthPrefix)) continue;
+      for (const item of o.items || []) {
+        const key = item.item_name;
+        const prev = map.get(key) || { name: key, qty: 0 };
+        prev.qty += item.quantity;
+        totalQty += item.quantity;
+        map.set(key, prev);
+      }
+    }
+    return Array.from(map.values())
+      .sort((a, b) => b.qty - a.qty)
+      .slice(0, 5)
+      .map((m) => ({
+        ...m,
+        sharePct: totalQty > 0 ? Math.round((m.qty / totalQty) * 100) : 0,
+      }));
+  }, [validOrders, monthPrefix]);
+
+  // Laporan Transaksi filtered orders
+  const reportOrders = useMemo(() => {
+    const weekDates = new Set(Array.from({ length: 7 }, (_, i) => getWitaDateOffset(i)));
+    return validOrders.filter((o) => {
+      const d = getWitaDateStr(o.created_at);
+      if (filterPeriod === 'today' && d !== todayStr) return false;
+      if (filterPeriod === 'week' && !weekDates.has(d)) return false;
+      if (filterPeriod === 'month' && !d.startsWith(monthPrefix)) return false;
       if (filterMethod !== 'all' && o.payment_method !== filterMethod) return false;
-      if (!searchQuery.trim()) return true;
-      const q = searchQuery.toLowerCase().trim();
-      return (
-        o.order_number.toLowerCase().includes(q) ||
-        o.customer_name.toLowerCase().includes(q) ||
-        o.table_number.toLowerCase().includes(q) ||
-        (o.items && o.items.some(i => i.item_name.toLowerCase().includes(q)))
-      );
-    })
-    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+      return true;
+    });
+  }, [validOrders, filterPeriod, filterMethod, todayStr, monthPrefix]);
 
-  const handleExportExcel = () => {
-    const csvContent = "data:text/csv;charset=utf-8," 
-      + "Tanggal,Jumlah Transaksi,Total Tunai,Total QRIS,Pajak 10%,Total Pendapatan,% Perubahan\n"
-      + dailyReports.map(r => `"${r.date}",${r.ordersCount},${r.cash},${r.nonCash},${r.tax},${r.total},"${r.change}"`).join("\n");
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `Laporan_Keuangan_Owner_Aruna_${todayWita}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  const reportSummary = useMemo(() => {
+    let total = 0;
+    let cash = 0;
+    let qris = 0;
+    for (const o of reportOrders) {
+      total += o.total_amount;
+      if (o.payment_method === 'qris') qris += o.total_amount;
+      else cash += o.total_amount;
+    }
+    const cashPct = total > 0 ? ((cash / total) * 100).toFixed(1).replace('.', ',') : '0,0';
+    const qrisPct = total > 0 ? ((qris / total) * 100).toFixed(1).replace('.', ',') : '0,0';
+    return { total, cash, qris, cashPct, qrisPct };
+  }, [reportOrders]);
+
+  const dailyRows = useMemo(() => {
+    const byDate = new Map<string, { date: string; count: number; cash: number; qris: number; total: number }>();
+    for (const o of reportOrders) {
+      const d = getWitaDateStr(o.created_at);
+      const cur = byDate.get(d) || { date: d, count: 0, cash: 0, qris: 0, total: 0 };
+      cur.count += 1;
+      cur.total += o.total_amount;
+      if (o.payment_method === 'qris') cur.qris += o.total_amount;
+      else cur.cash += o.total_amount;
+      byDate.set(d, cur);
+    }
+    const sorted = Array.from(byDate.values()).sort((a, b) => b.date.localeCompare(a.date));
+    return sorted.map((row, idx) => {
+      const prevRow = sorted[idx + 1];
+      const changePct = prevRow ? calcPctChange(row.total, prevRow.total) : null;
+      return { ...row, changePct };
+    });
+  }, [reportOrders]);
+
+  const handleExportCSV = () => {
+    const headers = ['Tanggal', 'Total Transaksi', 'Tunai', 'Non-Tunai (QRIS)', 'Total Pendapatan'];
+    const rows = dailyRows.map((r) => [r.date, r.count, r.cash, r.qris, r.total]);
+    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `laporan-transaksi-${todayStr}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
+
+  // SVG Trend Chart geometry
+  const svgW = 680;
+  const svgH = 220;
+  const padL = 44;
+  const padR = 16;
+  const padT = 16;
+  const padB = 28;
+  const plotW = svgW - padL - padR;
+  const plotH = svgH - padT - padB;
+
+  const maxTrendVal = useMemo(() => {
+    const m = Math.max(
+      100_000,
+      ...trendData.map((d) => Math.max(d.current, d.previous))
+    );
+    return Math.ceil(m / 100_000) * 100_000;
+  }, [trendData]);
+
+  const buildPath = (vals: number[]) => {
+    if (vals.length === 0) return '';
+    return vals
+      .map((v, idx) => {
+        const x = padL + (vals.length === 1 ? plotW / 2 : (idx / (vals.length - 1)) * plotW);
+        const y = padT + plotH - (v / maxTrendVal) * plotH;
+        return `${idx === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
+      })
+      .join(' ');
+  };
+
+  const currentLinePath = buildPath(trendData.map((d) => d.current));
+  const prevLinePath = buildPath(trendData.map((d) => d.previous));
+  const currentAreaPath = currentLinePath
+    ? `${currentLinePath} L ${(padL + plotW).toFixed(1)} ${(padT + plotH).toFixed(1)} L ${padL} ${(padT + plotH).toFixed(1)} Z`
+    : '';
+
+  // Donut chart geometry
+  const donutR = 56;
+  const donutCirc = 2 * Math.PI * donutR;
+  const qrisDash = (paymentBreakdown.qrisPct / 100) * donutCirc;
+  const cashDash = donutCirc - qrisDash;
 
   return (
-    <div className="min-h-screen bg-[#f4f2ee] text-[#1c1917] flex flex-col lg:flex-row items-start antialiased font-sans">
+    <div className="min-h-screen bg-[#FAF9F6] text-stone-900 flex flex-col md:flex-row font-sans">
       <AdminSidebar currentPath="/kasir/owner" />
 
-      <div className="flex-1 flex flex-col min-w-0 w-full">
-        <main className="p-3 sm:p-5 lg:p-5 xl:p-8 space-y-4 sm:space-y-5 lg:space-y-6 max-w-7xl w-full mx-auto">
-          
-          {/* Top Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-1 sm:pb-2 border-b border-stone-200/80">
-            <div>
-              <div className="flex items-center gap-2 mb-1">
-                <span className="px-2.5 py-0.5 rounded-full bg-[#1b3728] text-emerald-300 text-[10px] font-black uppercase tracking-widest inline-flex items-center gap-1">
-                  <ShieldCheck className="w-3 h-3" />
-                  <span>AKSES OWNER</span>
-                </span>
-                <span className="text-xs text-stone-400 font-medium">Laporan Eksekutif & Analitik Bisnis</span>
-              </div>
-              <h1 className="text-xl sm:text-2xl lg:text-3xl font-serif font-bold text-stone-900 tracking-tight">
-                Ringkasan Bisnis & Laporan Transaksi
-              </h1>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={handleExportExcel}
-                className="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-2xl bg-[#1b3728] hover:bg-[#152c20] text-white text-xs font-bold shadow-xs flex items-center gap-2 cursor-pointer transition-all active:scale-95 shrink-0"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Export Laporan (Excel/CSV)</span>
-              </button>
-            </div>
+      <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full space-y-6">
+        {/* Header */}
+        <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <p className="text-[11px] font-bold tracking-[0.14em] text-stone-400 uppercase">
+              OWNER DASHBOARD
+            </p>
+            <h1 className="text-2xl sm:text-3xl font-serif font-bold text-stone-900 mt-0.5">
+              {activeTab === 'ringkasan'
+                ? 'Ringkasan Bisnis'
+                : activeTab === 'laporan'
+                ? 'Laporan Transaksi'
+                : 'Keamanan & Akses'}
+            </h1>
+            {activeTab === 'ringkasan' && (
+              <p className="text-xs text-stone-500 mt-1">
+                Bisnis berjalan baik hari ini.{' '}
+                {kpi.todayPct !== null && (
+                  <span>
+                    Pendapatan {kpi.todayPct >= 0 ? 'naik' : 'turun'}{' '}
+                    <strong className="text-stone-700">
+                      {Math.abs(kpi.todayPct).toFixed(1).replace('.', ',')}%
+                    </strong>{' '}
+                    dari kemarin.
+                  </span>
+                )}
+              </p>
+            )}
           </div>
 
-          {/* 3 REVENUE STAT CARDS WITH % CHANGES (PRD SPECIFICATION) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4 xl:gap-5">
-            {/* 1. Pendapatan Hari Ini */}
-            <div className="bg-white rounded-3xl p-4.5 sm:p-5 xl:p-6 border border-stone-200/90 shadow-2xs space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-stone-500 uppercase tracking-wider">
-                  Pendapatan Hari Ini
-                </span>
-                <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                  todayGrowth.startsWith('-') ? 'text-rose-700 bg-rose-50' : 'text-emerald-700 bg-emerald-50'
-                }`}>
-                  <ArrowUpRight className="w-3.5 h-3.5" />
-                  <span>{todayGrowth}</span>
-                </span>
-              </div>
-              <div>
-                <span className="text-2xl xl:text-3xl font-serif font-black text-stone-900 block tracking-tight">
-                  Rp {todayRevenue.toLocaleString('id-ID')}
-                </span>
-                <span className="text-[11px] text-stone-400 font-medium block mt-1">
-                  vs kemarin (Rp {yesterdayRevenue.toLocaleString('id-ID')})
-                </span>
-              </div>
-            </div>
-
-            {/* 2. Pendapatan Minggu Ini */}
-            <div className="bg-white rounded-3xl p-4.5 sm:p-5 xl:p-6 border border-stone-200/90 shadow-2xs space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-stone-500 uppercase tracking-wider">
-                  Pendapatan Minggu Ini
-                </span>
-                <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                  weekGrowth.startsWith('-') ? 'text-rose-700 bg-rose-50' : 'text-emerald-700 bg-emerald-50'
-                }`}>
-                  <ArrowUpRight className="w-3.5 h-3.5" />
-                  <span>{weekGrowth}</span>
-                </span>
-              </div>
-              <div>
-                <span className="text-2xl xl:text-3xl font-serif font-black text-stone-900 block tracking-tight">
-                  Rp {weekRevenue.toLocaleString('id-ID')}
-                </span>
-                <span className="text-[11px] text-stone-400 font-medium block mt-1">
-                  vs minggu lalu (Rp {prevWeekRevenue.toLocaleString('id-ID')})
-                </span>
-              </div>
-            </div>
-
-            {/* 3. Pendapatan Bulan Ini */}
-            <div className="bg-white rounded-3xl p-4.5 sm:p-5 xl:p-6 border border-stone-200/90 shadow-2xs space-y-3 sm:col-span-2 lg:col-span-1">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-stone-500 uppercase tracking-wider">
-                  Pendapatan Bulan Ini
-                </span>
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
-                  <span>{monthOrders.length} transaksi</span>
-                </span>
-              </div>
-              <div>
-                <span className="text-2xl xl:text-3xl font-serif font-black text-[#1b3728] block tracking-tight">
-                  Rp {monthRevenue.toLocaleString('id-ID')}
-                </span>
-                <span className="text-[11px] text-stone-400 font-medium block mt-1">
-                  Akumulasi transaksi terbayar bulan ini
-                </span>
-              </div>
-            </div>
+          {/* Sub-navigation Tabs */}
+          <div className="inline-flex bg-white border border-stone-200/80 rounded-xl p-1 shadow-xs self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={() => setActiveTab('ringkasan')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                activeTab === 'ringkasan'
+                  ? 'bg-[#244734] text-white shadow-xs'
+                  : 'text-stone-600 hover:text-stone-900'
+              }`}
+            >
+              Ringkasan Bisnis
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('laporan')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                activeTab === 'laporan'
+                  ? 'bg-[#244734] text-white shadow-xs'
+                  : 'text-stone-600 hover:text-stone-900'
+              }`}
+            >
+              Laporan Transaksi
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('keamanan')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                activeTab === 'keamanan'
+                  ? 'bg-[#244734] text-white shadow-xs'
+                  : 'text-stone-600 hover:text-stone-900'
+              }`}
+            >
+              Keamanan
+            </button>
           </div>
+        </header>
 
-          {/* CHARTS & BREAKDOWN SECTION */}
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 lg:gap-6">
-            
-            {/* 7-Day Revenue Trend Chart */}
-            <div className="xl:col-span-8 bg-white rounded-3xl border border-stone-200/90 shadow-2xs p-4.5 sm:p-5 xl:p-6 space-y-5">
-              <div className="flex items-center justify-between border-b border-stone-150 pb-3">
-                <div>
-                  <h3 className="text-lg font-serif font-bold text-stone-900 tracking-tight">
-                    Tren Pendapatan Harian (7 Hari Terakhir)
-                  </h3>
-                  <p className="text-xs text-stone-400 mt-0.5">
-                    Rata-rata omset harian: Rp {avgDailyRevenue.toLocaleString('id-ID')} / hari
+        {/* TAB 1: RINGKASAN BISNIS */}
+        {activeTab === 'ringkasan' && (
+          <div className="space-y-6">
+            {/* 3 KPI Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {/* Hari ini */}
+              <div className="bg-white border border-stone-200/80 rounded-2xl p-5 shadow-xs flex items-center gap-4">
+                <div className="w-11 h-11 rounded-xl bg-emerald-50 text-[#244734] flex items-center justify-center shrink-0">
+                  <DollarSign className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs text-stone-500">Pendapatan hari ini</p>
+                  <p className="text-2xl font-serif font-bold text-stone-900 mt-0.5 truncate">
+                    {formatCompactRp(kpi.todayRev)}
+                  </p>
+                  <p className="text-[11px] text-stone-500 mt-0.5">
+                    {kpi.todayPct !== null ? (
+                      <span className={kpi.todayPct >= 0 ? 'text-emerald-700 font-medium' : 'text-rose-600 font-medium'}>
+                        {kpi.todayPct >= 0 ? '↑' : '↓'} {Math.abs(kpi.todayPct).toFixed(1).replace('.', ',')}% dari kemarin
+                      </span>
+                    ) : (
+                      <span>Belum ada pembanding kemarin</span>
+                    )}
                   </p>
                 </div>
-                <span className={`text-xs font-bold px-3 py-1 rounded-full ${
-                  weekGrowth.startsWith('-') ? 'text-rose-700 bg-rose-50' : 'text-emerald-700 bg-emerald-50'
-                }`}>
-                  {weekGrowth.startsWith('-') ? 'Tren Turun' : weekRevenue > 0 ? 'Tren Naik' : 'Belum Ada Data'}
-                </span>
               </div>
 
-              {/* Bar Chart Visualization */}
-              <div className="h-56 w-full flex items-end justify-between gap-3 pt-6 px-2">
-                {weeklyTrend.map((item, idx) => (
-                  <div key={idx} className="flex-1 flex flex-col items-center gap-2 h-full justify-end group">
-                    <span className="text-[10px] font-mono font-bold text-stone-500 opacity-0 group-hover:opacity-100 transition-opacity">
-                      {(item.amount / 1000000).toFixed(1)}jt
-                    </span>
-                    <div 
-                      style={{ height: item.height }}
-                      className="w-full max-w-[48px] bg-[#1b3728] rounded-xl hover:bg-[#28533d] transition-all group-hover:scale-102 cursor-pointer shadow-2xs"
-                    />
-                    <span className="text-xs font-bold text-stone-600 mt-1">
-                      {item.day}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Payment Method Breakdown Donut */}
-            <div className="xl:col-span-4 bg-white rounded-3xl border border-stone-200/90 shadow-2xs p-4.5 sm:p-5 xl:p-6 space-y-5 flex flex-col justify-between">
-              <div>
-                <h3 className="text-lg font-serif font-bold text-stone-900 tracking-tight">
-                  Metode Pembayaran
-                </h3>
-                <p className="text-xs text-stone-400 mt-0.5">
-                  Distribusi pembayaran non-tunai vs tunai
-                </p>
-
-                {/* Donut representation */}
-                <div className="my-6 flex flex-col items-center justify-center">
-                  <div className="w-36 h-36 rounded-full border-12 border-emerald-800 border-t-amber-500 flex items-center justify-center shadow-inner">
-                    <div className="text-center">
-                      <span className="text-2xl font-black font-serif text-stone-900">{qrisPercentage}%</span>
-                      <span className="text-[9px] font-bold text-stone-400 uppercase tracking-widest block">QRIS</span>
-                    </div>
-                  </div>
+              {/* Minggu ini */}
+              <div className="bg-white border border-stone-200/80 rounded-2xl p-5 shadow-xs flex items-center gap-4">
+                <div className="w-11 h-11 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                  <Wallet className="w-5 h-5" />
                 </div>
+                <div className="min-w-0">
+                  <p className="text-xs text-stone-500">Pendapatan minggu ini</p>
+                  <p className="text-2xl font-serif font-bold text-stone-900 mt-0.5 truncate">
+                    {formatCompactRp(kpi.weekRev)}
+                  </p>
+                  <p className="text-[11px] text-stone-500 mt-0.5">
+                    {kpi.weekPct !== null ? (
+                      <span className={kpi.weekPct >= 0 ? 'text-emerald-700 font-medium' : 'text-rose-600 font-medium'}>
+                        {kpi.weekPct >= 0 ? '↑' : '↓'} {Math.abs(kpi.weekPct).toFixed(1).replace('.', ',')}% dari minggu lalu
+                      </span>
+                    ) : (
+                      <span>7 hari terakhir</span>
+                    )}
+                  </p>
+                </div>
+              </div>
 
-                <div className="space-y-2 text-xs pt-2">
-                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-stone-50 border border-stone-200">
-                    <div className="flex items-center gap-2">
-                      <span className="w-3 h-3 rounded-full bg-emerald-800" />
-                      <span className="font-bold text-stone-800">QRIS Digital</span>
-                    </div>
-                    <span className="font-mono font-bold text-stone-900">
-                      Rp {totalQris.toLocaleString('id-ID')} ({qrisPercentage}%)
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-stone-50 border border-stone-200">
-                    <div className="flex items-center gap-2">
-                      <span className="w-3 h-3 rounded-full bg-amber-500" />
-                      <span className="font-bold text-stone-800">Tunai Kasir</span>
-                    </div>
-                    <span className="font-mono font-bold text-stone-900">
-                      Rp {totalCash.toLocaleString('id-ID')} ({cashPercentage}%)
-                    </span>
-                  </div>
+              {/* Bulan ini */}
+              <div className="bg-white border border-stone-200/80 rounded-2xl p-5 shadow-xs flex items-center gap-4">
+                <div className="w-11 h-11 rounded-xl bg-amber-50 text-amber-800 flex items-center justify-center shrink-0">
+                  <BarChart3 className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs text-stone-500">Pendapatan bulan ini</p>
+                  <p className="text-2xl font-serif font-bold text-stone-900 mt-0.5 truncate">
+                    {formatCompactRp(kpi.monthRev)}
+                  </p>
+                  <p className="text-[11px] text-stone-500 mt-0.5">
+                    {kpi.monthPct !== null ? (
+                      <span className={kpi.monthPct >= 0 ? 'text-emerald-700 font-medium' : 'text-rose-600 font-medium'}>
+                        {kpi.monthPct >= 0 ? '↑' : '↓'} {Math.abs(kpi.monthPct).toFixed(1).replace('.', ',')}% dari bulan lalu
+                      </span>
+                    ) : (
+                      <span>Bulan berjalan</span>
+                    )}
+                  </p>
                 </div>
               </div>
             </div>
 
-          </div>
-
-          {/* LAPORAN TRANSAKSI KESELURUHAN (TABLE RINCI OWNER) */}
-          <div id="laporan" className="bg-white rounded-3xl border border-stone-200/90 shadow-2xs p-6 space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-stone-150 pb-4">
-              <div>
-                <h3 className="text-xl font-serif font-bold text-stone-900 tracking-tight">
-                  Rincian Transaksi Keseluruhan
-                </h3>
-                <p className="text-xs text-stone-400 mt-0.5">
-                  Rincian harian: omset tunai, nontunai, pajak 10%, dan performa pertumbuhan
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <select
-                  value={filterPeriod}
-                  onChange={(e) => setFilterPeriod(e.target.value as any)}
-                  className="px-3.5 py-2 rounded-xl border border-stone-300 text-xs font-semibold text-stone-800 bg-white"
-                >
-                  <option value="today">Hari Ini</option>
-                  <option value="week">7 Hari Terakhir</option>
-                  <option value="month">Bulan Ini</option>
-                  <option value="all">Semua Periode</option>
-                </select>
-              </div>
-            </div>
-
-            {/* Table */}
-            <div className="overflow-x-auto no-scrollbar">
-              <table className="w-full text-left text-xs table-auto">
-                <thead className="bg-[#faf9f6] text-stone-400 uppercase text-[10px] font-bold border-b border-stone-150 tracking-wider">
-                  <tr>
-                    <th className="py-3 px-4">TANGGAL</th>
-                    <th className="py-3 px-3 text-center">TRANSAKSI</th>
-                    <th className="py-3 px-4">TOTAL TUNAI</th>
-                    <th className="py-3 px-4">TOTAL NONTUNAI (QRIS)</th>
-                    <th className="py-3 px-4">PAJAK 10%</th>
-                    <th className="py-3 px-4">TOTAL PENDAPATAN</th>
-                    <th className="py-3 px-4 text-right">% PERUBAHAN</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-stone-100 font-medium text-stone-800 text-[11px]">
-                  {dailyReports.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="py-12 text-center text-stone-400 text-xs">
-                        Belum ada transaksi terbayar pada periode ini.
-                      </td>
-                    </tr>
-                  ) : dailyReports.map((row, idx) => (
-                    <tr key={idx} className="hover:bg-stone-50/60 transition-colors">
-                      <td className="py-3.5 px-4 font-bold text-stone-900 whitespace-nowrap">
-                        {row.date}
-                      </td>
-                      <td className="py-3.5 px-3 text-center whitespace-nowrap">
-                        <span className="px-2 py-0.5 rounded-md bg-stone-100 text-stone-700 font-mono font-bold">
-                          {row.ordersCount} order
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 font-mono font-semibold text-stone-700 whitespace-nowrap">
-                        Rp {row.cash.toLocaleString('id-ID')}
-                      </td>
-                      <td className="py-3.5 px-4 font-mono font-semibold text-stone-700 whitespace-nowrap">
-                        Rp {row.nonCash.toLocaleString('id-ID')}
-                      </td>
-                      <td className="py-3.5 px-4 font-mono text-stone-500 whitespace-nowrap">
-                        Rp {row.tax.toLocaleString('id-ID')}
-                      </td>
-                      <td className="py-3.5 px-4 font-mono font-black text-stone-900 text-xs whitespace-nowrap">
-                        Rp {row.total.toLocaleString('id-ID')}
-                      </td>
-                      <td className="py-3.5 px-4 text-right font-bold whitespace-nowrap">
-                        <span className={row.change.startsWith('+') ? 'text-emerald-700' : 'text-rose-600'}>
-                          {row.change}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* REKAPAN PEMBELIAN PER TRANSAKSI */}
-          <div className="bg-white rounded-3xl border border-stone-200/90 shadow-2xs p-6 space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-stone-150 pb-4">
-              <div>
-                <h3 className="text-xl font-serif font-bold text-stone-900 tracking-tight">
-                  Rekapan Pembelian Pelanggan
-                </h3>
-                <p className="text-xs text-stone-600 mt-0.5">
-                  Daftar transaksi terkonfirmasi dan selesai lengkap dengan menu yang dipesan
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5">
-                <div className="relative min-w-[200px]">
-                  <Search className="w-3.5 h-3.5 text-stone-500 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    placeholder="Cari nama, meja, menu..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-8 pr-3 py-2 rounded-xl border border-stone-300 text-xs text-stone-900 placeholder:text-stone-500 bg-white focus:border-[#1b3728] focus:ring-2 focus:ring-[#1b3728]/20 focus:outline-none"
-                  />
+            {/* Middle Row: Tren Pendapatan + Metode Pembayaran */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              {/* Tren Pendapatan */}
+              <div className="lg:col-span-2 bg-white border border-stone-200/80 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
+                <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+                  <div>
+                    <h2 className="text-lg font-serif font-bold text-stone-900">Tren pendapatan</h2>
+                    <p className="text-xs text-stone-500">
+                      Performa {trendRange === '7d' ? '7 hari terakhir' : '14 hari terakhir'}
+                    </p>
+                  </div>
+                  <div className="flex flex-col items-end gap-2">
+                    <div className="relative">
+                      <select
+                        value={trendRange}
+                        onChange={(e) => setTrendRange(e.target.value as '7d' | '14d')}
+                        className="appearance-none bg-white border border-stone-200 rounded-xl pl-3 pr-8 py-1.5 text-xs font-medium text-stone-700 focus:outline-none focus:border-[#244734] cursor-pointer"
+                      >
+                        <option value="7d">7 hari terakhir</option>
+                        <option value="14d">14 hari terakhir</option>
+                      </select>
+                      <ChevronDown className="w-3.5 h-3.5 text-stone-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    </div>
+                    <div className="flex items-center gap-4 text-[11px] text-stone-600">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="w-2.5 h-0.5 bg-[#244734] inline-block" />
+                        Periode ini
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="w-2.5 h-0.5 border-t border-dashed border-stone-400 inline-block" />
+                        Periode lalu
+                      </span>
+                    </div>
+                  </div>
                 </div>
-                <select
-                  value={filterMethod}
-                  onChange={(e) => setFilterMethod(e.target.value as 'all' | 'cashier' | 'qris')}
-                  className="px-3 py-2 rounded-xl border border-stone-300 text-xs font-semibold text-stone-800 bg-white focus:border-[#1b3728] focus:ring-2 focus:ring-[#1b3728]/20 focus:outline-none"
-                >
-                  <option value="all">Semua Metode</option>
-                  <option value="cashier">Tunai Kasir</option>
-                  <option value="qris">QRIS Digital</option>
-                </select>
+
+                <div className="w-full overflow-x-auto">
+                  <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full h-56 min-w-[460px]">
+                    <defs>
+                      <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#244734" stopOpacity="0.16" />
+                        <stop offset="100%" stopColor="#244734" stopOpacity="0.01" />
+                      </linearGradient>
+                    </defs>
+
+                    {/* Horizontal Grid */}
+                    {[0, 0.25, 0.5, 0.75, 1].map((ratio, i) => {
+                      const y = padT + plotH - ratio * plotH;
+                      const val = Math.round(maxTrendVal * ratio);
+                      return (
+                        <g key={i}>
+                          <line
+                            x1={padL}
+                            y1={y}
+                            x2={svgW - padR}
+                            y2={y}
+                            stroke="#e7e5e4"
+                            strokeWidth="1"
+                          />
+                          <text
+                            x={padL - 8}
+                            y={y + 3}
+                            textAnchor="end"
+                            className="fill-stone-400 text-[10px]"
+                          >
+                            {val === 0
+                              ? '0'
+                              : val >= 1_000_000
+                              ? `${(val / 1_000_000).toFixed(1).replace('.0', '')} jt`
+                              : `${Math.round(val / 1000)} rb`}
+                          </text>
+                        </g>
+                      );
+                    })}
+
+                    {/* Previous period dashed line */}
+                    {prevLinePath && (
+                      <path
+                        d={prevLinePath}
+                        fill="none"
+                        stroke="#a8a29e"
+                        strokeWidth="1.5"
+                        strokeDasharray="4 4"
+                      />
+                    )}
+
+                    {/* Current period area + line */}
+                    {currentAreaPath && <path d={currentAreaPath} fill="url(#revGrad)" />}
+                    {currentLinePath && (
+                      <path d={currentLinePath} fill="none" stroke="#244734" strokeWidth="2.2" />
+                    )}
+
+                    {/* Data points & X labels */}
+                    {trendData.map((d, idx) => {
+                      const x =
+                        padL +
+                        (trendData.length === 1
+                          ? plotW / 2
+                          : (idx / (trendData.length - 1)) * plotW);
+                      const y = padT + plotH - (d.current / maxTrendVal) * plotH;
+                      return (
+                        <g key={d.date}>
+                          <circle
+                            cx={x}
+                            cy={y}
+                            r="3.5"
+                            fill="#ffffff"
+                            stroke="#244734"
+                            strokeWidth="2"
+                          >
+                            <title>{`${d.date}: ${formatFullRp(d.current)}`}</title>
+                          </circle>
+                          <text
+                            x={x}
+                            y={svgH - 6}
+                            textAnchor="middle"
+                            className="fill-stone-400 text-[10px]"
+                          >
+                            {d.label}
+                          </text>
+                        </g>
+                      );
+                    })}
+                  </svg>
+                </div>
+              </div>
+
+              {/* Metode Pembayaran */}
+              <div className="bg-white border border-stone-200/80 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
+                <div>
+                  <h2 className="text-lg font-serif font-bold text-stone-900">Metode pembayaran</h2>
+                  <p className="text-xs text-stone-500">Total transaksi hari ini</p>
+                </div>
+
+                <div className="my-5 flex items-center justify-center">
+                  <div className="relative w-40 h-40 flex items-center justify-center">
+                    <svg viewBox="0 0 140 140" className="w-full h-full -rotate-90">
+                      <circle
+                        cx="70"
+                        cy="70"
+                        r={donutR}
+                        fill="none"
+                        stroke="#f5f5f4"
+                        strokeWidth="16"
+                      />
+                      {paymentBreakdown.count > 0 && (
+                        <>
+                          <circle
+                            cx="70"
+                            cy="70"
+                            r={donutR}
+                            fill="none"
+                            stroke="#244734"
+                            strokeWidth="16"
+                            strokeDasharray={`${qrisDash} ${donutCirc}`}
+                            strokeDashoffset="0"
+                          />
+                          <circle
+                            cx="70"
+                            cy="70"
+                            r={donutR}
+                            fill="none"
+                            stroke="#d4a36a"
+                            strokeWidth="16"
+                            strokeDasharray={`${cashDash} ${donutCirc}`}
+                            strokeDashoffset={-qrisDash}
+                          />
+                        </>
+                      )}
+                    </svg>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                      <span className="text-2xl font-serif font-bold text-stone-900">
+                        {paymentBreakdown.count}
+                      </span>
+                      <span className="text-[11px] text-stone-500">transaksi</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 pt-2 border-t border-stone-100 text-xs">
+                  <div>
+                    <div className="flex items-center gap-1.5 font-semibold text-stone-800">
+                      <span className="w-2 h-2 rounded-full bg-[#d4a36a]" />
+                      Tunai
+                    </div>
+                    <p className="text-[11px] text-stone-500 mt-0.5">
+                      {formatCompactRp(paymentBreakdown.cashTotal)} · {paymentBreakdown.cashPct}%
+                    </p>
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-1.5 font-semibold text-stone-800">
+                      <span className="w-2 h-2 rounded-full bg-[#244734]" />
+                      QRIS
+                    </div>
+                    <p className="text-[11px] text-stone-500 mt-0.5">
+                      {formatCompactRp(paymentBreakdown.qrisTotal)} · {paymentBreakdown.qrisPct}%
+                    </p>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div className="overflow-x-auto no-scrollbar">
-              <table className="w-full text-left text-xs table-auto">
-                <thead className="bg-[#faf9f6] text-stone-600 uppercase text-[10px] font-bold border-b border-stone-150 tracking-wider">
-                  <tr>
-                    <th className="py-3 px-3">ORDER ID</th>
-                    <th className="py-3 px-3">WAKTU (WITA)</th>
-                    <th className="py-3 px-3">PELANGGAN &amp; MEJA</th>
-                    <th className="py-3 px-3">MENU DIPESAN</th>
-                    <th className="py-3 px-3">METODE</th>
-                    <th className="py-3 px-3">TOTAL</th>
-                    <th className="py-3 px-3 text-right">STATUS</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-stone-100 font-medium text-stone-800 text-[11px]">
-                  {detailPurchaseOrders.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="py-10 text-center text-stone-600 text-xs">
-                        Belum ada transaksi pembelian yang cocok untuk filter ini.
-                      </td>
-                    </tr>
-                  ) : detailPurchaseOrders.map((o) => {
-                    const dStr = new Date(o.created_at).toLocaleDateString('id-ID', {
-                      timeZone: 'Asia/Makassar',
-                      day: '2-digit',
-                      month: 'short',
-                    });
-                    const tStr = formatWitaTime(o.created_at);
-                    const menuSummary = (o.items || []).map(i => `${i.quantity}x ${i.item_name}`).join(', ') || (o.order_type === 'reservation' ? 'Reservasi Ruang' : '-');
-                    return (
-                      <tr key={o.id} className="hover:bg-stone-50/70 transition-colors">
-                        <td className="py-3 px-3 font-mono font-bold text-stone-900 whitespace-nowrap">
-                          #{o.order_number}
-                        </td>
-                        <td className="py-3 px-3 whitespace-nowrap text-stone-700">
-                          {dStr} · {tStr} WITA
-                        </td>
-                        <td className="py-3 px-3 whitespace-nowrap">
-                          <span className="font-bold text-stone-900 block">{o.customer_name}</span>
-                          <span className="text-[10px] text-stone-600">{o.table_number} ({o.order_type === 'reservation' ? 'Reservasi' : 'Dine In'})</span>
-                        </td>
-                        <td className="py-3 px-3 max-w-[260px] text-stone-700">
-                          {menuSummary}
-                        </td>
-                        <td className="py-3 px-3 whitespace-nowrap font-bold text-stone-800">
-                          {o.payment_method === 'qris' ? 'QRIS' : 'Tunai'}
-                        </td>
-                        <td className="py-3 px-3 whitespace-nowrap font-mono font-black text-stone-900">
-                          Rp {o.total_amount.toLocaleString('id-ID')}
-                        </td>
-                        <td className="py-3 px-3 text-right whitespace-nowrap">
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                            o.status === 'completed'
-                              ? 'bg-emerald-50 text-emerald-800'
-                              : 'bg-sky-50 text-sky-800'
-                          }`}>
-                            {o.status === 'completed' ? 'Selesai' : o.status === 'processing' ? 'Diproses' : 'Terkonfirmasi'}
+            {/* Bottom Row: Pesanan Terbaru + Menu Terlaris */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              {/* Pesanan Terbaru */}
+              <div className="lg:col-span-2 bg-white border border-stone-200/80 rounded-2xl p-5 shadow-xs">
+                <div className="flex items-center justify-between mb-4">
+                  <div>
+                    <h2 className="text-lg font-serif font-bold text-stone-900">Pesanan terbaru</h2>
+                    <p className="text-xs text-stone-500">Aktivitas hari ini</p>
+                  </div>
+                  <Link
+                    href="/kasir"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#244734] hover:underline"
+                  >
+                    Lihat semua <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+
+                <div className="divide-y divide-stone-100">
+                  {recentOrders.length === 0 ? (
+                    <p className="text-xs text-stone-400 py-6 text-center">Belum ada pesanan masuk.</p>
+                  ) : (
+                    recentOrders.map((o) => {
+                      const isRes = o.order_type === 'reservation';
+                      const shortId = o.id.length > 8 ? `#${o.id.slice(0, 8)}` : `#${o.id}`;
+                      const statusLabel =
+                        o.status === 'pending_payment'
+                          ? 'Pesanan Baru'
+                          : o.status === 'confirmed'
+                          ? 'Terkonfirmasi'
+                          : o.status === 'processing'
+                          ? 'Diproses'
+                          : o.status === 'completed'
+                          ? 'Selesai'
+                          : 'Dibatalkan';
+                      const statusCls =
+                        o.status === 'pending_payment'
+                          ? 'bg-amber-50 text-amber-800'
+                          : o.status === 'completed'
+                          ? 'bg-emerald-50 text-emerald-800'
+                          : o.status === 'cancelled'
+                          ? 'bg-rose-50 text-rose-700'
+                          : 'bg-sky-50 text-sky-800';
+
+                      return (
+                        <div key={o.id} className="py-3 flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-9 h-9 rounded-xl bg-stone-100 text-stone-600 flex items-center justify-center shrink-0">
+                              <FileText className="w-4 h-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-stone-900 truncate">
+                                {shortId} · {o.customer_name}
+                              </p>
+                              <p className="text-[11px] text-stone-500 truncate">
+                                {isRes
+                                  ? `Reservasi · ${formatWitaTime(o.created_at)}`
+                                  : `${(o.items || []).length} menu · ${
+                                      o.table_number ? `Meja ${o.table_number}` : 'Tanpa meja'
+                                    }`}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-3 shrink-0">
+                            <span className="text-xs font-bold text-stone-900">
+                              {formatFullRp(o.total_amount)}
+                            </span>
+                            <span className={`px-2.5 py-1 rounded-full text-[10px] font-semibold ${statusCls}`}>
+                              {statusLabel}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+
+              {/* Menu Terlaris */}
+              <div className="bg-white border border-stone-200/80 rounded-2xl p-5 shadow-xs">
+                <div className="mb-4">
+                  <h2 className="text-lg font-serif font-bold text-stone-900">Menu terlaris</h2>
+                  <p className="text-xs text-stone-500">Bulan ini</p>
+                </div>
+
+                <div className="divide-y divide-stone-100">
+                  {topMenus.length === 0 ? (
+                    <p className="text-xs text-stone-400 py-6 text-center">Belum ada data penjualan bulan ini.</p>
+                  ) : (
+                    topMenus.map((m, idx) => (
+                      <div key={m.name} className="py-3 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="text-sm font-serif font-bold text-stone-300 w-5 shrink-0">
+                            {String(idx + 1).padStart(2, '0')}
                           </span>
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-stone-900 truncate">{m.name}</p>
+                            <p className="text-[11px] text-stone-500">{m.qty} terjual</p>
+                          </div>
+                        </div>
+                        <span className="text-xs font-semibold text-stone-500 shrink-0">
+                          {m.sharePct}%
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: LAPORAN TRANSAKSI */}
+        {activeTab === 'laporan' && (
+          <div className="space-y-6">
+            {/* Filter Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="relative">
+                  <Calendar className="w-3.5 h-3.5 text-stone-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <select
+                    value={filterPeriod}
+                    onChange={(e) => setFilterPeriod(e.target.value as typeof filterPeriod)}
+                    className="appearance-none bg-white border border-stone-200 rounded-xl pl-8 pr-8 py-2 text-xs font-medium text-stone-700 focus:outline-none focus:border-[#244734] cursor-pointer"
+                  >
+                    <option value="today">Hari ini</option>
+                    <option value="week">7 hari terakhir</option>
+                    <option value="month">Bulan ini</option>
+                    <option value="all">Semua waktu</option>
+                  </select>
+                  <ChevronDown className="w-3.5 h-3.5 text-stone-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+
+                <div className="relative">
+                  <select
+                    value={filterMethod}
+                    onChange={(e) => setFilterMethod(e.target.value as typeof filterMethod)}
+                    className="appearance-none bg-white border border-stone-200 rounded-xl pl-3 pr-8 py-2 text-xs font-medium text-stone-700 focus:outline-none focus:border-[#244734] cursor-pointer"
+                  >
+                    <option value="all">Semua metode</option>
+                    <option value="cashier">Tunai</option>
+                    <option value="qris">Non-Tunai (QRIS)</option>
+                  </select>
+                  <ChevronDown className="w-3.5 h-3.5 text-stone-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleExportCSV}
+                className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-stone-200 hover:border-stone-300 rounded-xl text-xs font-semibold text-stone-800 shadow-xs transition cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Ekspor laporan
+              </button>
+            </div>
+
+            {/* 3 KPI Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="bg-white border border-stone-200/80 rounded-2xl p-5 shadow-xs flex items-center gap-4">
+                <div className="w-11 h-11 rounded-xl bg-emerald-50 text-[#244734] flex items-center justify-center shrink-0">
+                  <DollarSign className="w-5 h-5" />
+                </div>
+                <div>
+                  <p className="text-xs text-stone-500">Total pendapatan</p>
+                  <p className="text-2xl font-serif font-bold text-stone-900 mt-0.5">
+                    {formatCompactRp(reportSummary.total)}
+                  </p>
+                  <p className="text-[11px] text-stone-500 mt-0.5">
+                    {reportOrders.length} transaksi tercatat
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-white border border-stone-200/80 rounded-2xl p-5 shadow-xs flex items-center gap-4">
+                <div className="w-11 h-11 rounded-xl bg-amber-50 text-amber-800 flex items-center justify-center shrink-0">
+                  <Wallet className="w-5 h-5" />
+                </div>
+                <div>
+                  <p className="text-xs text-stone-500">Total tunai</p>
+                  <p className="text-2xl font-serif font-bold text-stone-900 mt-0.5">
+                    {formatCompactRp(reportSummary.cash)}
+                  </p>
+                  <p className="text-[11px] text-stone-500 mt-0.5">
+                    {reportSummary.cashPct}% dari pendapatan
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-white border border-stone-200/80 rounded-2xl p-5 shadow-xs flex items-center gap-4">
+                <div className="w-11 h-11 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                  <QrCode className="w-5 h-5" />
+                </div>
+                <div>
+                  <p className="text-xs text-stone-500">Total non - tunai</p>
+                  <p className="text-2xl font-serif font-bold text-stone-900 mt-0.5">
+                    {formatCompactRp(reportSummary.qris)}
+                  </p>
+                  <p className="text-[11px] text-stone-500 mt-0.5">
+                    {reportSummary.qrisPct}% dari pendapatan
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Rincian Transaksi Harian */}
+            <div className="bg-white border border-stone-200/80 rounded-2xl p-5 shadow-xs">
+              <div className="mb-4">
+                <h2 className="text-lg font-serif font-bold text-stone-900">Rincian transaksi harian</h2>
+                <p className="text-xs text-stone-500">Rekap seluruh shift dan metode pembayaran</p>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-[#FAF9F6] text-[10px] font-bold tracking-wider text-stone-400 uppercase border-b border-stone-200/70">
+                      <th className="py-3 px-4">TANGGAL</th>
+                      <th className="py-3 px-4">TOTAL TRANSAKSI</th>
+                      <th className="py-3 px-4">TUNAI</th>
+                      <th className="py-3 px-4">NON-TUNAI</th>
+                      <th className="py-3 px-4">TOTAL PENDAPATAN</th>
+                      <th className="py-3 px-4">PERUBAHAN</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-stone-100 text-xs">
+                    {dailyRows.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="py-8 text-center text-stone-400">
+                          Tidak ada transaksi pada periode ini.
                         </td>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                    ) : (
+                      dailyRows.map((row) => (
+                        <tr key={row.date} className="hover:bg-stone-50/70 transition">
+                          <td className="py-3.5 px-4 font-semibold text-stone-800">
+                            {formatShortDateId(row.date)}
+                          </td>
+                          <td className="py-3.5 px-4 text-stone-700">{row.count}</td>
+                          <td className="py-3.5 px-4 text-stone-800 font-medium">
+                            {formatFullRp(row.cash)}
+                          </td>
+                          <td className="py-3.5 px-4 text-stone-800 font-medium">
+                            {formatFullRp(row.qris)}
+                          </td>
+                          <td className="py-3.5 px-4 font-bold text-stone-900">
+                            {formatFullRp(row.total)}
+                          </td>
+                          <td className="py-3.5 px-4">
+                            {row.changePct === null ? (
+                              <span className="text-stone-400">-</span>
+                            ) : (
+                              <span
+                                className={`inline-flex items-center gap-1 font-semibold ${
+                                  row.changePct >= 0 ? 'text-emerald-700' : 'text-rose-600'
+                                }`}
+                              >
+                                {row.changePct >= 0 ? (
+                                  <TrendingUp className="w-3.5 h-3.5" />
+                                ) : (
+                                  <TrendingDown className="w-3.5 h-3.5" />
+                                )}
+                                {row.changePct >= 0 ? '+' : ''}
+                                {row.changePct.toFixed(1).replace('.', ',')}%
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
+        )}
 
-          {/* KELOLA PASSWORD KASIR PAGI & MALAM (KHUSUS OWNER) */}
-          <div className="bg-white rounded-3xl border border-stone-200/90 shadow-2xs p-6 space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-stone-150 pb-4">
+        {/* TAB 3: KEAMANAN & AKSES */}
+        {activeTab === 'keamanan' && (
+          <div className="bg-white border border-stone-200/80 rounded-2xl p-6 shadow-xs space-y-5">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-[#244734] flex items-center justify-center">
+                <ShieldCheck className="w-5 h-5" />
+              </div>
               <div>
-                <h3 className="text-xl font-serif font-bold text-stone-900 tracking-tight flex items-center gap-2">
-                  <KeyRound className="w-5 h-5 text-[#1b3728]" />
-                  <span>Kelola Password Kasir & Owner</span>
-                </h3>
-                <p className="text-xs text-stone-600 mt-0.5">
-                  Atur password atau PIN masuk secara terpisah untuk Kasir Shift Pagi, Shift Malam, dan Admin Owner
+                <h2 className="text-lg font-serif font-bold text-stone-900">Pengaturan Password Akses</h2>
+                <p className="text-xs text-stone-500">
+                  Kelola password login untuk Shift Pagi, Shift Malam, dan Admin Owner.
                 </p>
               </div>
             </div>
 
             {pwdFeedback && (
-              <div className={`p-3 rounded-xl border text-xs font-bold flex items-center gap-2 ${
-                pwdFeedback.type === 'success'
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                  : 'bg-rose-50 border-rose-200 text-rose-800'
-              }`}>
+              <div
+                className={`p-3 rounded-xl text-xs font-medium flex items-center gap-2 ${
+                  pwdFeedback.type === 'success'
+                    ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                    : 'bg-rose-50 text-rose-800 border border-rose-200'
+                }`}
+              >
                 <Check className="w-4 h-4 shrink-0" />
-                <span>{pwdFeedback.text}</span>
+                {pwdFeedback.text}
               </div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              {(['Shift Pagi', 'Shift Malam', 'Admin Owner'] as const).map((shiftName) => {
-                const isPagi = shiftName === 'Shift Pagi';
-                const isMalam = shiftName === 'Shift Malam';
-                const val = isPagi ? pagiPwd : isMalam ? malamPwd : ownerPwd;
-                const setVal = isPagi ? setPagiPwd : isMalam ? setMalamPwd : setOwnerPwd;
-                const show = isPagi ? showPagiPwd : isMalam ? showMalamPwd : showOwnerPwd;
-                const setShow = isPagi ? setShowPagiPwd : isMalam ? setShowMalamPwd : setShowOwnerPwd;
-                const meta = staffMeta?.[shiftName];
-
-                return (
-                  <form
-                    key={shiftName}
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      handleSaveKasirPassword(shiftName);
-                    }}
-                    className="p-4 rounded-2xl border border-stone-200 bg-[#faf9f6] space-y-3"
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {(
+                [
+                  {
+                    shift: 'Shift Pagi' as const,
+                    val: pagiPwd,
+                    setVal: setPagiPwd,
+                    show: showPagiPwd,
+                    setShow: setShowPagiPwd,
+                  },
+                  {
+                    shift: 'Shift Malam' as const,
+                    val: malamPwd,
+                    setVal: setMalamPwd,
+                    show: showMalamPwd,
+                    setShow: setShowMalamPwd,
+                  },
+                  {
+                    shift: 'Admin Owner' as const,
+                    val: ownerPwd,
+                    setVal: setOwnerPwd,
+                    show: showOwnerPwd,
+                    setShow: setShowOwnerPwd,
+                  },
+                ] as const
+              ).map((item) => (
+                <div
+                  key={item.shift}
+                  className="border border-stone-200 rounded-xl p-4 space-y-3 bg-[#FAF9F6]/60"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-stone-900 flex items-center gap-1.5">
+                      <KeyRound className="w-3.5 h-3.5 text-[#244734]" />
+                      {item.shift}
+                    </span>
+                    {staffMeta?.[item.shift]?.isCustom && (
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">
+                        Kustom
+                      </span>
+                    )}
+                  </div>
+                  <div className="relative">
+                    <input
+                      type={item.show ? 'text' : 'password'}
+                      value={item.val}
+                      onChange={(e) => item.setVal(e.target.value)}
+                      placeholder="Password baru (min 4 karakter)"
+                      className="w-full bg-white border border-stone-200 rounded-lg pl-3 pr-9 py-2 text-xs focus:outline-none focus:border-[#244734]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => item.setShow(!item.show)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 cursor-pointer"
+                    >
+                      {item.show ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={savingShift === item.shift}
+                    onClick={() => handleSaveKasirPassword(item.shift)}
+                    className="w-full py-2 rounded-lg bg-[#244734] hover:bg-[#1c3829] text-white text-xs font-semibold transition disabled:opacity-50 cursor-pointer"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <div>
-                        <h4 className="text-sm font-bold text-stone-900">{shiftName}</h4>
-                        <p className="text-[11px] text-stone-600">
-                          {isPagi ? 'Jam 08.00 - 17.00 WITA' : isMalam ? 'Jam 17.00 - Tutup WITA' : 'Akses Penuh Dashboard'}
-                        </p>
-                      </div>
-                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                        meta?.isCustom
-                          ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                          : 'bg-stone-200 text-stone-700'
-                      }`}>
-                        {meta?.isCustom ? 'Password Custom' : 'PIN Standar'}
-                      </span>
-                    </div>
-
-                    <div className="relative">
-                      <input
-                        type={show ? 'text' : 'password'}
-                        minLength={4}
-                        required
-                        placeholder={`Password baru ${shiftName} (min. 4 karakter)`}
-                        value={val}
-                        onChange={(e) => setVal(e.target.value)}
-                        className="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-stone-300 bg-white text-xs font-bold text-stone-900 placeholder:text-stone-500 focus:border-[#1b3728] focus:ring-2 focus:ring-[#1b3728]/20 focus:outline-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShow(!show)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-600 hover:text-stone-900 cursor-pointer"
-                        aria-label={`Tampilkan password ${shiftName}`}
-                      >
-                        {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] text-stone-600">
-                        {meta?.updatedAt
-                          ? `Diubah: ${formatWitaTime(meta.updatedAt)} WITA`
-                          : 'Belum pernah diubah'}
-                      </span>
-                      <button
-                        type="submit"
-                        disabled={savingShift === shiftName}
-                        className="px-4 py-2 rounded-xl bg-[#1b3728] hover:bg-[#152c20] disabled:opacity-50 text-white text-xs font-bold cursor-pointer transition-colors"
-                      >
-                        {savingShift === shiftName ? 'Menyimpan...' : `Simpan ${shiftName}`}
-                      </button>
-                    </div>
-                  </form>
-                );
-              })}
+                    {savingShift === item.shift ? 'Menyimpan...' : 'Simpan Password'}
+                  </button>
+                </div>
+              ))}
             </div>
           </div>
-
-        </main>
-      </div>
+        )}
+      </main>
     </div>
   );
 }
