@@ -14,6 +14,8 @@ import {
   Download,
   Bell,
   RefreshCw,
+  ArchiveRestore,
+  ArrowDownToLine,
 } from 'lucide-react';
 
 export default function StokDessertPage() {
@@ -23,7 +25,15 @@ export default function StokDessertPage() {
   const [editedStock, setEditedStock] = useState<Record<string, number>>({});
   const [session, setSession] = useState<any>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [activeTab, setActiveTab] = useState<'dessert' | 'menu'>('dessert');
+  const [activeTab, setActiveTab] = useState<'dessert' | 'list_dessert' | 'menu'>('dessert');
+  const [todayDessertIds, setTodayDessertIds] = useState<string[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        return JSON.parse(localStorage.getItem('aruna_today_desserts') || '[]');
+      } catch {}
+    }
+    return [];
+  });
   const [isAddMenuOpen, setIsAddMenuOpen] = useState(false);
   const [newName, setNewName] = useState('');
   const [newCategory, setNewCategory] = useState('Dessert & Pastry');
@@ -149,6 +159,43 @@ export default function StokDessertPage() {
     }));
   };
 
+  const updateTodayDessertIds = (updater: (prev: string[]) => string[]) => {
+    setTodayDessertIds((prev) => {
+      const next = Array.from(new Set(updater(prev)));
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('aruna_today_desserts', JSON.stringify(next));
+      }
+      return next;
+    });
+  };
+
+  const handlePullToToday = async (item: MenuItem) => {
+    const nextQty = (editedStock[item.id] ?? 0) > 0 ? editedStock[item.id] : 10;
+    const nextStockMap = { ...editedStock, [item.id]: nextQty };
+    setEditedStock(nextStockMap);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('aruna_dessert_stock', JSON.stringify(nextStockMap));
+    }
+    updateTodayDessertIds((prev) => [...prev, item.id]);
+    await CafeStore.updateMenuItem({ ...item, is_available: true });
+    setFeedback(`"${item.name}" ditarik ke Stok Dessert Hari Ini (stok awal ${nextQty}).`);
+    setTimeout(() => setFeedback(null), 3500);
+    await loadData(true);
+  };
+
+  const handleRemoveFromToday = async (item: MenuItem) => {
+    const nextStockMap = { ...editedStock, [item.id]: 0 };
+    setEditedStock(nextStockMap);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('aruna_dessert_stock', JSON.stringify(nextStockMap));
+    }
+    updateTodayDessertIds((prev) => prev.filter((id) => id !== item.id));
+    await CafeStore.updateMenuItem({ ...item, is_available: false });
+    setFeedback(`"${item.name}" diturunkan dari menu hari ini & disimpan di List Dessert.`);
+    setTimeout(() => setFeedback(null), 3500);
+    await loadData(true);
+  };
+
   const handleSaveChanges = async () => {
     setIsSaving(true);
     try {
@@ -156,7 +203,7 @@ export default function StokDessertPage() {
         localStorage.setItem('aruna_dessert_stock', JSON.stringify(editedStock));
       }
       await Promise.all(
-        menuItems.map((item) => {
+        dessertItems.map((item) => {
           const nextQty = editedStock[item.id] ?? 0;
           return CafeStore.updateMenuItem({
             ...item,
@@ -205,7 +252,8 @@ export default function StokDessertPage() {
     return catName.includes('dessert') || catName.includes('pastry') || catName.includes('kue');
   };
 
-  const dessertItems = menuItems.filter(isDessertItem);
+  const allDesserts = menuItems.filter(isDessertItem);
+  const dessertItems = allDesserts.filter((m) => m.is_available || todayDessertIds.includes(m.id));
   const regularMenuItems = menuItems.filter((m) => !isDessertItem(m));
 
   const pendingCount = orders.filter((o) => o.status === 'pending_payment').length;
@@ -269,8 +317,8 @@ export default function StokDessertPage() {
             </div>
           )}
 
-          {/* Tab Switcher: Stok Dessert vs Menu Reguler */}
-          <div className="flex items-center gap-2 bg-white p-1.5 rounded-2xl border border-stone-200/90 shadow-2xs w-fit">
+          {/* Tab Switcher: Stok Dessert Hari Ini vs List Dessert vs Menu Reguler */}
+          <div className="flex flex-wrap items-center gap-2 bg-white p-1.5 rounded-2xl border border-stone-200/90 shadow-2xs w-fit">
             <button
               type="button"
               onClick={() => setActiveTab('dessert')}
@@ -280,7 +328,18 @@ export default function StokDessertPage() {
                   : 'text-stone-600 hover:bg-stone-100'
               }`}
             >
-              Stok Dessert ({dessertItems.length})
+              Stok Dessert Hari Ini ({dessertItems.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('list_dessert')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                activeTab === 'list_dessert'
+                  ? 'bg-[#1b3728] text-white shadow-xs'
+                  : 'text-stone-600 hover:bg-stone-100'
+              }`}
+            >
+              List Dessert ({allDesserts.length})
             </button>
             <button
               type="button"
@@ -307,7 +366,15 @@ export default function StokDessertPage() {
                   Khusus kue &amp; dessert harian — perbarui stok manual sebelum dan selama shift
                 </p>
               </div>
-              <div className="flex items-center gap-2 self-start sm:self-auto">
+              <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('list_dessert')}
+                  className="px-3.5 py-2 rounded-xl bg-[#edf3ee] hover:bg-[#dce7de] text-[#1b3728] text-xs font-bold flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                >
+                  <ArchiveRestore className="w-3.5 h-3.5" />
+                  <span>Tarik dari List Dessert</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -339,13 +406,14 @@ export default function StokDessertPage() {
                     <th className="py-3 px-3">Terjual</th>
                     <th className="py-3 px-3">Sisa stok</th>
                     <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4 text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100">
                   {dessertItems.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-10 text-center text-stone-400 italic">
-                        Belum ada item dessert. Klik &quot;+ Tambah Dessert&quot; untuk menambahkan kue/dessert hari ini.
+                      <td colSpan={6} className="py-10 text-center text-stone-400 italic">
+                        Belum ada item dessert hari ini. Tarik dari &quot;List Dessert&quot; atau klik &quot;+ Tambah Dessert&quot;.
                       </td>
                     </tr>
                   ) : dessertItems.map((item) => {
@@ -397,6 +465,17 @@ export default function StokDessertPage() {
                             {statusLabel}
                           </span>
                         </td>
+                        <td className="py-3 px-4 text-right">
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveFromToday(item)}
+                            title="Turunkan dari menu hari ini (tetap tersimpan di List Dessert)"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-600 text-[11px] font-semibold cursor-pointer"
+                          >
+                            <ArrowDownToLine className="w-3 h-3" />
+                            <span>Turunkan</span>
+                          </button>
+                        </td>
                       </tr>
                     );
                   })}
@@ -419,8 +498,110 @@ export default function StokDessertPage() {
               </button>
             </div>
           </div>
+          ) : activeTab === 'list_dessert' ? (
+          /* Tab 2: List Dessert (Katalog Arsip Dessert) */
+          <div className="bg-white rounded-3xl border border-stone-200/90 shadow-2xs p-4 sm:p-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-serif font-bold text-stone-900 tracking-tight">
+                  List Dessert
+                </h2>
+                <p className="text-xs text-stone-400 mt-0.5">
+                  Katalog seluruh kue &amp; dessert — tarik ke daftar hari ini jika menu sama seperti kemarin
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setNewCategory('Dessert & Pastry');
+                  setIsAddMenuOpen(true);
+                }}
+                className="px-3.5 py-2 rounded-xl bg-[#c87a58] hover:bg-[#b86948] text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs cursor-pointer self-start sm:self-auto"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Tambah Dessert Baru</span>
+              </button>
+            </div>
+
+            <div className="overflow-x-auto border border-stone-150 rounded-2xl">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-[#faf9f6] text-stone-400 text-[11px] font-semibold border-b border-stone-150">
+                  <tr>
+                    <th className="py-3 px-4">Produk Dessert</th>
+                    <th className="py-3 px-3">Harga</th>
+                    <th className="py-3 px-3">Status Hari Ini</th>
+                    <th className="py-3 px-4 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100">
+                  {allDesserts.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="py-10 text-center text-stone-400 italic">
+                        Belum ada katalog dessert. Klik &quot;+ Tambah Dessert Baru&quot; untuk mulai membuat daftar dessert.
+                      </td>
+                    </tr>
+                  ) : allDesserts.map((item) => {
+                    const isInToday = item.is_available || todayDessertIds.includes(item.id);
+                    return (
+                      <tr key={item.id} className="hover:bg-stone-50/50">
+                        <td className="py-3 px-4">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-xl bg-stone-100 overflow-hidden shrink-0 border border-stone-200">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={item.image_url || '/aruna-logo.jpg'} alt={item.name} className="w-full h-full object-cover" />
+                            </div>
+                            <div>
+                              <span className="font-bold text-stone-900 text-xs block">{item.name}</span>
+                              {item.description && (
+                                <span className="text-[11px] text-stone-400 line-clamp-1">{item.description}</span>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 font-mono font-bold text-stone-900">
+                          Rp {item.price.toLocaleString('id-ID')}
+                        </td>
+                        <td className="py-3 px-3">
+                          {isInToday ? (
+                            <span className="inline-flex px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#edf3ee] text-[#1b3728] border border-[#cfe0d2]">
+                              Aktif Hari Ini
+                            </span>
+                          ) : (
+                            <span className="inline-flex px-2.5 py-1 rounded-full text-[11px] font-bold bg-stone-100 text-stone-500 border border-stone-200">
+                              Tersimpan di List
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          {isInToday ? (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveFromToday(item)}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-[11px] font-bold cursor-pointer"
+                            >
+                              <ArrowDownToLine className="w-3.5 h-3.5" />
+                              <span>Turunkan</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handlePullToToday(item)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1b3728] hover:bg-[#152c20] text-white text-[11px] font-bold shadow-2xs cursor-pointer"
+                            >
+                              <ArchiveRestore className="w-3.5 h-3.5" />
+                              <span>Tarik ke Hari Ini</span>
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
           ) : (
-          /* Tab 2: Menu Reguler (Mie, Dimsum, Minuman) */
+          /* Tab 3: Menu Reguler (Mie, Dimsum, Minuman) */
           <div className="bg-white rounded-3xl border border-stone-200/90 shadow-2xs p-4 sm:p-6 space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
