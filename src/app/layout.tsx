@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, Playfair_Display } from "next/font/google";
 import "./globals.css";
+import SuspendedPage from "./suspended/page";
+
+const SITE_SUSPENDED = true;
 
 const sans = Plus_Jakarta_Sans({
   variable: "--font-sans",
@@ -38,7 +41,7 @@ export default function RootLayout({
       className={`${sans.variable} ${serif.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col font-sans bg-[#ede7de] text-[#241e1b]">
-        {children}
+        {SITE_SUSPENDED ? <SuspendedPage /> : children}
       </body>
     </html>
   );
