@@ -1,8 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ADMIN_COOKIE_NAME, verifyAdminSessionToken } from '@/lib/server-auth';
 
+// Ubah ke false jika pembayaran sudah diselesaikan untuk membuka kembali website
+const SITE_SUSPENDED = true;
+
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
+
+  if (SITE_SUSPENDED) {
+    if (pathname.startsWith('/api/')) {
+      return NextResponse.json(
+        { error: 'Layanan sementara dinonaktifkan.' },
+        { status: 503 }
+      );
+    }
+    if (pathname !== '/suspended') {
+      return NextResponse.rewrite(new URL('/suspended', req.url));
+    }
+    return NextResponse.next();
+  }
 
   if (!pathname.startsWith('/kasir') || pathname.startsWith('/kasir/login')) {
     return NextResponse.next();
@@ -25,5 +41,5 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/kasir/:path*'],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|icon.jpg|aruna-logo.jpg).*)'],
 };
