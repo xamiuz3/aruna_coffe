@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ADMIN_COOKIE_NAME, verifyAdminSessionToken } from '@/lib/server-auth';
 
-// Ubah ke false jika pembayaran sudah diselesaikan untuk membuka kembali website
-const SITE_SUSPENDED = true;
+// Ubah ke true jika perlu menangguhkan akses website sementara
+const SITE_SUSPENDED = false;
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
@@ -41,5 +41,5 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/', '/((?!_next/static|_next/image|favicon.ico|icon.jpg|aruna-logo.jpg).*)'],
+  matcher: ['/kasir/:path*'],
 };
